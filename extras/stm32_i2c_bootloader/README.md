@@ -52,7 +52,8 @@ that standalone file locally. Ordinary HTTP LAN hosting cannot use Web Serial.
    already in ROM at its target address, the page identifies it directly and reports ready.
    Keep one target connected during programming or option changes.
 3. **BOOT0 recovery** reads the options automatically once ROM is ready.
-   Enable recovery if it is off, or leave it enabled. Disabling it is not recommended.
+   Enable recovery if it is off. If enabled, step 3 collapses; expand it only
+   to disable recovery (not recommended).
    Changes still require the reset/write/verify guide; the automatic read never writes options.
 4. In **Firmware**, drop the matching application HEX or BIN file onto the page. BIN starts at
    `0x08000000`; HEX uses absolute flash addresses and checked record checksums.
