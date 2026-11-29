@@ -6,6 +6,7 @@
 <style>
 :root{color-scheme:dark;font-family:system-ui,sans-serif;background:#11171c;color:#edf3f5}*{box-sizing:border-box}body{max-width:850px;margin:48px auto;padding:0 22px}h1{font-size:2.2rem;margin-bottom:10px}h2{font-size:1.2rem}p,li{line-height:1.6;color:#bacbd4}a{color:#68dccc}.badge{color:#68dccc;letter-spacing:.12em;font-size:.8rem;font-weight:700}.card{background:#1b252d;border:1px solid #384954;border-radius:14px;padding:22px;margin:20px 0}button,.download{font:inherit;border:0;border-radius:8px;padding:12px 18px;background:#68dccc;color:#112626;font-weight:650;cursor:pointer;display:inline-block;text-decoration:none}button:disabled{opacity:.4;cursor:not-allowed}button.secondary{background:#344651;color:white}select,input{font:inherit;padding:8px;border:1px solid #687b88;border-radius:6px;background:#11171c;color:white}label{display:block;margin:14px 0}#drop{border:2px dashed #64828e;padding:30px 18px;text-align:center;border-radius:12px}#drop.over{border-color:#68dccc;background:#203b3e}#file{max-width:100%}#filename{overflow-wrap:anywhere}#log{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;font:13px/1.6 ui-monospace,monospace}progress{width:100%;accent-color:#68dccc;height:14px}.warning{color:#ffcc89}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}small{color:#bacbd4}.hidden{display:none!important}
 button.action{border:3px solid #68dccc;padding:9px 15px;background:transparent;color:#68dccc}button.action.connected{background:#68dccc;color:#112626}button[hidden]{display:none}
+#recoveryDetails summary{cursor:pointer}#recoveryDetails summary h2{display:inline}
 dialog{width:min(560px,calc(100% - 32px));max-height:90vh;overflow:auto;background:#1b252d;color:#edf3f5;border:1px solid #64828e;border-radius:16px;padding:28px}dialog::backdrop{background:#080d12cc}dialog h2{font-size:1.5rem;margin-top:10px}#wizardText{white-space:pre-line}#wizardStatus{overflow-wrap:anywhere}dialog .row{margin-top:22px}
 </style>
 <header><div class="badge">ADAFRUIT · SEESAW PERIPHERAL</div><h1>C011 / C031 firmware uploader</h1><p>Update or back up your STM32 through an Arduino USB-to-I²C bridge.</p></header>
@@ -23,19 +24,24 @@ dialog{width:min(560px,calc(100% - 32px));max-height:90vh;overflow:auto;backgrou
 <button id="bootRom" disabled>Enter bootloader</button>
 <p id="deviceStatus" role="status" aria-live="polite">Connect the bridge first.</p>
 </section>
-<section id="bootOptionsStep" class="card" hidden><h2>3. BOOT0 recovery</h2>
+<section id="bootOptionsStep" class="card" hidden>
+<details id="recoveryDetails" hidden><summary><h2>3. BOOT0 recovery is enabled</h2></summary>
+<p class="warning">Disabling recovery is not recommended. Failed firmware may then require ST-Link recovery.</p>
+<button id="flashBoot" class="action" disabled>Disable BOOT0 recovery</button>
+</details>
+<div id="recoverySetup"><h2>3. BOOT0 recovery</h2>
 <p id="bootOptions" role="status" aria-live="polite">Enter the bootloader to check recovery.</p>
 <button id="readOptions" class="secondary" disabled>Read / verify boot options</button>
-<p class="warning">Keep power stable. Interrupted writes may need ST-Link recovery. C031 BOOT0 recovery is not yet bench-verified.</p>
-<div class="row"><button id="enableBoot0" class="action" hidden disabled>Enable BOOT0 recovery</button><button id="flashBoot" class="action" hidden disabled>Disable BOOT0 recovery</button></div>
-<p id="disableBoot0Warning" class="warning" hidden>Disabling recovery is not recommended. Failed firmware may then require ST-Link recovery.</p>
+<p class="warning">Keep power stable. Interrupted writes may need ST-Link recovery.</p>
+<button id="enableBoot0" class="action" hidden disabled>Enable BOOT0 recovery</button>
 <button id="resumeOptions" class="secondary hidden">Continue boot-option guide</button>
 <p><small>BOOT0 recovery: B0 low boots your firmware; high enters ROM. Normal flash boot ignores B0.</small></p>
 <p id="optionStatus">Keep the bridge powered and connected until verification passes. Use only 3.3 V for B0.</p>
+</div>
 </section>
 <section id="firmwareStep" class="card" hidden><h2>4. Firmware</h2><div id="drop"><p>Drop a STM32 <strong>.hex</strong> or <strong>.bin</strong> file here</p><input id="file" type="file" accept=".hex,.bin" aria-label="Choose firmware" disabled></div><p id="filename">No file selected.</p>
 <small>Use an application file, not a full-flash backup or bridge firmware.</small>
-<p class="warning">For future I²C updates, use firmware with bootloader entry or enable BOOT0 recovery above.</p>
+<p id="firmwareRecoveryHint" hidden></p>
 <label><input type="checkbox" id="verifyAfterFlash" checked> Verify after flash</label>
 <div class="row"><button id="write" disabled>Write</button><button id="read" class="secondary" disabled>Read</button><button id="verify" class="secondary" disabled>Verify</button><a id="readout" class="download hidden" download>Save readout</a></div>
 <p><small>Write: upload. Read: save a full 32 KiB backup, including EEPROM. Verify: compare without writing.</small></p>
@@ -264,7 +270,15 @@ function controls() {
   $('readOptions').hidden = bootRecovery !== null && !optionPending && !optionStopped;
   $('enableBoot0').disabled = $('flashBoot').disabled = busy || !bridge || !romReady || bootRecovery === null || optionPending || optionStopped;
   $('enableBoot0').hidden = bootRecovery !== false;
-  $('flashBoot').hidden = $('disableBoot0Warning').hidden = bootRecovery !== true;
+  const recoveryEnabled = bootRecovery === true && !optionPending && !optionStopped;
+  $('recoverySetup').hidden = recoveryEnabled;
+  $('recoveryDetails').hidden = !recoveryEnabled;
+  if (!recoveryEnabled) $('recoveryDetails').open = false;
+  const hint = $('firmwareRecoveryHint');
+  hint.hidden = bootRecovery === null || optionPending || optionStopped;
+  hint.classList.toggle('warning', bootRecovery === false);
+  hint.textContent = recoveryEnabled ? 'BOOT0 recovery is enabled for future I²C updates.'
+    : 'For future I²C updates, use firmware with bootloader entry or enable BOOT0 recovery in step 3.';
   $('scan').disabled = busy || !bridge;
   $('resumeOptions').classList.toggle('hidden', !optionPending && !optionStopped);
   $('resumeOptions').disabled = busy || !bridge;
