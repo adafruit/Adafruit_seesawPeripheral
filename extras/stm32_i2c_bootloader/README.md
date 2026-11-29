@@ -136,8 +136,8 @@ defined settings. Firmware Write and the Python updater still never write option
 
 An acknowledged write is **not verified**. Keep the bridge powered and the page
 connected so the bridge retains its expected snapshot. Other programming controls
-are disabled while verification is pending. To verify BOOT0 recovery, disconnect
-ST-Link from PA14/SWCLK, tie B0 to **3.3 V** (never 5 V), then briefly touch
+are disabled while verification is pending. To verify BOOT0 recovery,
+tie B0 to **3.3 V** (never 5 V), then briefly touch
 **STM32 RST to GND** and release it. The dialog shows these instructions at the
 right moment. Continuing scans for ROM and reads the options automatically;
 require the **Verified** result. This BOOT0 check does not substitute software
