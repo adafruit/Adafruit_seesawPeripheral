@@ -2,7 +2,7 @@
 
 This is a new, provisional seesaw module at **0x13**, advertised by option bit
 19. It is not the older SPI-slave transport. Enable `CONFIG_SPI=1` before
-including the peripheral header. `examples/example_spi` enables the bridge
+including the peripheral header. `examples/stm32/example_spi` enables the bridge
 alongside GPIO, ADC, and PWM.
 
 The bridge is currently implemented only for STM32. AVR support is probably

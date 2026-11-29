@@ -23,7 +23,7 @@ After flashing the STM32, replace the Metro bridge sketch with the desired host 
   to the **STM32C031G6** for unrestricted GPIO/ADC/PWM checks. It reports PID 6540,
   address 0x49, and supports ROM entry.
 - After pin checks, upload the
-  [default C031 firmware](../../../examples/example_stm32c031/example_stm32c031.ino)
+  [default C031 firmware](../../../examples/stm32/example_stm32c031/example_stm32c031.ino)
   for GPIO, ADC, PWM, NeoPixel, EEPROM and PA2/PA3 encoder support, with
   PC14/D30 INT, PB8/D24 ADDR0 and PC6/D22 ADDR1 reserved.
 - Both images must fit below 0x08007800 (30 KiB); the last 2 KiB is EEPROM.
