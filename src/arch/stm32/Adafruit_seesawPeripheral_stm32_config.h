@@ -12,25 +12,21 @@
 #define ALL_PWM 0x0000C9FFUL  ///< All exposed pins except D12 / PA12 have PWM.
 #define SEESAW_STM32_PIN_COUNT 16 ///< Last usable GPIO is D15 / PC15 LED.
 #define SEESAW_STM32_FLASH_BYTES 32768UL ///< Physical flash capacity.
-#elif defined(ARDUINO_GENERIC_C031G6UX)
+#elif defined(ARDUINO_GENERIC_C031G6UX) || defined(ARDUINO_GENERIC_C051G8UX)
+#if defined(ARDUINO_GENERIC_C031G6UX)
 #define SEESAW_HW_ID 0x91                ///< Provisional STM32C031 hardware ID.
 #define SEESAW_STM32_FLASH_BYTES 32768UL ///< Physical flash capacity.
+#else
+#define SEESAW_HW_ID 0x92                ///< Provisional STM32C051 hardware ID.
+#define SEESAW_STM32_FLASH_BYTES 65536UL ///< Physical flash capacity.
+#endif
 #define ALL_GPIO 0xC17B99FFUL ///< PA0..8/11/12/15, PB0/1/3/4/5/8, PC6/14/15.
 #define ALL_ADC 0x000319FFUL  ///< D0..8, D11/12, D16/17.
 #define ALL_PWM 0xC17B89FFUL ///< All exposed GPIOs except D12/PA12 have timers.
 #define SEESAW_STM32_PIN_COUNT 32 ///< Last usable GPIO is D31 / PC15 LED.
-#elif defined(ARDUINO_GENERIC_C051G8UX)
-#define SEESAW_HW_ID 0x92                ///< Provisional STM32C051 hardware ID.
-#define SEESAW_STM32_FLASH_BYTES 65536UL ///< Physical flash capacity.
-// D0..10: PA0..8, PA11/12; D13..18: PA15, PB0/1/3/4/5;
-// D21..23: PB8, PC6, PC14. Reserve SWD, I2C, reset, aliases and PC15 LED.
-#define ALL_GPIO 0x00E7E7FFUL
-#define ALL_PWM 0x00E7E3FFUL
-#define SEESAW_STM32_PIN_COUNT 24
-#define ALL_ADC 0x0000C7FFUL ///< PA0..8, PA11/12, PB0/1.
 #elif defined(ARDUINO_GENERIC_G071GBUX)
 #define SEESAW_HW_ID 0x93     ///< Provisional STM32G071 hardware ID.
-#define ALL_GPIO 0x00E7E7FFUL ///< Same exposed 28-pin GPIO map as C051.
+#define ALL_GPIO 0x00E7E7FFUL ///< Dense G071 GPIO indices; reserve SWD and I2C.
 #define ALL_ADC 0x0000C0FFUL  ///< PA0..7 and PB0/1; PA8/11/12 are digital only.
 #define ALL_PWM 0x0067E3FFUL  ///< PA12 and PC14 have no timer output.
 #define SEESAW_STM32_PIN_COUNT 24         ///< Last usable GPIO is D23 / PC14.
@@ -68,7 +64,7 @@ constexpr uint32_t corePin(uint8_t pin) {
     }
     return PNUM_NOT_DEFINED;
   }
-#elif defined(ARDUINO_GENERIC_C031G6UX)
+#elif defined(ARDUINO_GENERIC_C031G6UX) || defined(ARDUINO_GENERIC_C051G8UX)
   switch (pin) {
   case 11:
     return PA11;

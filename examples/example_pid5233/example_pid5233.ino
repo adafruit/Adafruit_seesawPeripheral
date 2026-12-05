@@ -6,7 +6,7 @@
 
 #if defined(ARDUINO_GENERIC_C011F6UX)
 #define CONFIG_INTERRUPT_PIN      14 // PC14
-#elif defined(ARDUINO_GENERIC_C031G6UX)
+#elif defined(ARDUINO_GENERIC_C031G6UX) || defined(ARDUINO_GENERIC_C051G8UX)
 #define CONFIG_INTERRUPT_PIN      30 // PC14
 #else
 #define CONFIG_INTERRUPT_PIN      15
@@ -18,7 +18,7 @@
 // Alternate wiring for STM32C011 and 20-pin tinyAVR targets.
 #define CONFIG_ADDR_0_PIN          6
 #define CONFIG_ADDR_1_PIN          7
-#elif defined(ARDUINO_GENERIC_C031G6UX)
+#elif defined(ARDUINO_GENERIC_C031G6UX) || defined(ARDUINO_GENERIC_C051G8UX)
 #define CONFIG_ADDR_0_PIN          24 // PB8
 #define CONFIG_ADDR_1_PIN          22 // PC6
 #else
