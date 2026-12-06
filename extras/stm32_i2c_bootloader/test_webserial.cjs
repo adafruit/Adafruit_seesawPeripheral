@@ -98,7 +98,11 @@ class ROM {
     if (this.state === 'command') {
       assert.equal(bytes[1], bytes[0] ^ 255); this.code = bytes[0]; ack();
       if (this.code === 2) { this.queue.push([1, this.profile.id >> 8, this.profile.id & 255]); ack(); }
-      else if (this.code === 0) { const frame = [...observedGetFrame]; if (this.profile === PROFILES.g071) frame[1] = 0x12; this.queue.push(frame); ack(); }
+      else if (this.code === 0) {
+        const frame = [...observedGetFrame];
+        if (this.profile === PROFILES.g071) frame[1] = 0x12;
+        this.queue.push(this.getFrame || frame); ack();
+      }
       else this.state = this.code === 0x45 ? 'page-count' : 'address';
     } else if (this.state === 'address') {
       assert.equal(bytes.reduce((a, b) => a ^ b, 0), 0);
@@ -608,6 +612,17 @@ class ROM {
   const smallFlash = new ROM(PROFILES.c031); smallFlash.flashKiB = 16;
   await assert.rejects(() => new Bootloader(smallFlash, PROFILES.c031).identify(), /32 KiB/);
   assert.equal(smallFlash.writes, 0); assert.equal(smallFlash.erases.length, 0);
+  // The blank C051 reported count 18 and protocol 2.0; simulate the command list.
+  for (const profile of Object.values(PROFILES)) {
+    const dut = new ROM(profile), loader = new Bootloader(dut, profile);
+    dut.getFrame = [18, 0x20, ...observedGetFrame.slice(2)];
+    if (profile === PROFILES.c051) {
+      await loader.identify();
+      dut.getFrame = dut.getFrame.map(v => v === 0x45 ? 0x44 : v); // No no-stretch erase.
+    }
+    await assert.rejects(() => loader.identify(), /Unsupported ROM/);
+    assert.equal(dut.erases.length, 0); assert.equal(dut.writes, 0);
+  }
   for (const profile of [PROFILES.c051, PROFILES.g071]) {
     const dut = new ROM(profile), loader = new Bootloader(dut, profile);
     await loader.identify();
