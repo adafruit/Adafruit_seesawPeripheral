@@ -52,7 +52,7 @@ that standalone file locally. Ordinary HTTP LAN hosting cannot use Web Serial.
 3. **BOOT0 recovery** reads the options automatically once ROM is ready.
    Enable recovery if it is off. If enabled, step 3 collapses; expand it only
    to disable recovery (not recommended).
-   Changes still require the reset/write/verify guide; the automatic read never writes options.
+   The automatic read never writes options.
 4. In **Firmware**, drop the matching application HEX or BIN file onto the page. BIN starts at
    `0x08000000`; HEX uses absolute flash addresses and checked record checksums.
    Click **Write** once step 2 reports that ROM is ready.
@@ -121,16 +121,20 @@ The available button opens a guided dialog; you do not need to return to the dis
 section. The guide keeps the reset instructions, device selection, option write,
 and readback in one place:
 
-1. Briefly touch **STM32 RST to GND**, then release it. Click **I've reset it —
-   continue**. The guide finds the STM32, enters ROM, and applies your chosen
-   setting automatically. Select a device only if more than one is found.
+1. **C051 already in ROM at `0x76`:** To enable recovery on the first option
+   write since power-up, click **Enable** without resetting. If a blank C051
+   disappears after reset ([ST AN2606, C051 limitation](https://www.st.com/resource/en/application_note/an2606-stm32microcontroller-system-memory-boot-mode-stmicroelectronics.pdf)),
+   power-cycle only the C051 and scan again. Keep the bridge connected.
+   If you've already written options since power-up, verify that write before
+   power-cycling the C051 for another.
+   **For the other reset prompts**, briefly touch **STM32 RST to GND**, release
+   it, and click **I've reset it — continue**.
 2. Follow the dialog's wiring/reset instructions and continue to verify.
 3. After the check passes, remove any B0 jumper and reset the STM32. Click
    **Done** to close the guide and scan automatically.
 
-Before **every** option write, the guide requires this target-reset
-acknowledgement. An ordinary **Scan**, or resetting only the bridge, does not
-count. The bridge requires RDP level 0 and BOOT_LOCK=0 and preserves all other
+The guide asks for confirmation before writing. An ordinary **Scan** never
+writes options. The bridge requires RDP level 0 and BOOT_LOCK=0 and preserves all other
 defined settings. Firmware Write and the Python updater still never write options.
 
 An acknowledged write is **not verified**. Keep the bridge powered and the page
