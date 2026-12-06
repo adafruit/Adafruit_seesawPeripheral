@@ -170,7 +170,7 @@ sharing an address cannot be distinguished.
 CLI examples for C031 (use a new backup filename):
 ```sh
 python extras/stm32_i2c_bootloader/i2c_bootloader.py --port COM65 --target c031 --rom
-python extras/stm32_i2c_bootloader/i2c_bootloader.py --port COM65 --target c031 --rom --image seesaw-c031-6540-default.bin --backup c031-before.bin --go
+python extras/stm32_i2c_bootloader/i2c_bootloader.py --port COM65 --target c031 --rom --image seesaw-c031-6587-default.bin --backup c031-before.bin --go
 ```
 Omit `--rom` when starting from bootloader-enabled seesaw at 0x49. Without
 `--target`, the CLI remains C011-compatible. Neither frontend infers the family

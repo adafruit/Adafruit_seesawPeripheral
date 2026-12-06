@@ -50,7 +50,7 @@ interrupts, 12-bit ADC reads, PWM, NeoPixel, encoders, UART, EEPROM,
 and an opt-in SPI controller bridge. Audio spectrum capture is described below.
 
 The C011 default example enables GPIO, ADC, PWM, NeoPixel, EEPROM, and one
-encoder, with product code 6539. Its `build_opt.h` disables the unused printf
+encoder, with product code 6586. Its `build_opt.h` disables the unused printf
 UART and core EXTI callbacks to save RAM; GPIO changes and encoders are polled.
 Compile with `--build-property upload.maximum_size=30720` to reserve EEPROM.
 
@@ -189,7 +189,7 @@ this key prevents accidental entry, not unauthorized firmware updates.
 The STM32C031G6U6 Rev A breakout uses the 28-pin generic **STM32C031G6Ux**
 variant: 32 KiB flash, 12 KiB SRAM, and a 48 MHz peripheral clock.
 `examples/stm32/example_stm32c031` enables GPIO, ADC, PWM, NeoPixel, one encoder on
-PA2/PA3, EEPROM, and I2C ROM entry (product **6540**). PC14 is the active-low,
+PA2/PA3, EEPROM, and I2C ROM entry (product **6587**). PC14 is the active-low,
 open-drain interrupt output; PB8 and PC6 are address straps. The provisional hardware ID is `0x91`;
 host libraries must recognize that ID before using their normal `begin()`.
 The backend supplies the missing 48 MHz `SystemClock_Config()` startup hook
@@ -267,7 +267,7 @@ variant with 64 KiB flash, 12 KiB SRAM, and a 48 MHz internal clock. Use the
 [C031 board pin table and PWM groups](#stm32c031-breakout-support) for this board
 too, including **D31** for the onboard LED. Older C051 firmware used dense
 Arduino pin numbers; update sketches that used those numbers before reflashing.
-The C051 hardware ID remains **0x92**.
+The stock firmware reports product **6588** and hardware ID **0x92**.
 
 `examples/stm32/example_stm32c051` enables GPIO, ADC, PWM, NeoPixel, encoder, UART,
 SPI, and EEPROM together. UART reserves PA0/PA1; the encoder uses PA2/PA3;
@@ -311,7 +311,8 @@ The STM32G071GBU6 Rev A breakout uses the standard 28-pin generic
 **STM32G071GBUx** target, not the alternate **UxN** pinout. It has 128 KiB
 flash and 36 KiB SRAM. STM32duino supplies its 64 MHz clock initialization;
 the backend selects matching I2C timing and SPI clock limits. The provisional
-hardware ID is **0x93**, which host libraries must recognize.
+hardware ID is **0x93**, which host libraries must recognize. The stock firmware
+reports product **6589**.
 
 G071 uses the C051 header numbering, including the D31 onboard LED. AD0
 (PB8/D24) and AD1 (PC6/D22) select 0x49–0x4C: ground a strap and reset

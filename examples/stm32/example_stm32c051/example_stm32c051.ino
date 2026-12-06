@@ -1,6 +1,6 @@
 // Adafruit STM32C051G8U6 seesaw breakout with all supported bridge features.
 // Select STM32duino's generic STM32C051G8Ux target; see README for menu setup.
-#define PRODUCT_CODE 0
+#define PRODUCT_CODE 6588
 #define CONFIG_I2C_PERIPH_ADDR 0x49
 #define CONFIG_ADC 1
 #define CONFIG_PWM 1

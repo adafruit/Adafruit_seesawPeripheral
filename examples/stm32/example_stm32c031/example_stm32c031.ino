@@ -1,6 +1,6 @@
 // Adafruit STM32C031G6U6 seesaw breakout: GPIO, ADC, PWM, NeoPixel, encoder.
 // Select STM32duino's generic STM32C031G6Ux target.
-#define PRODUCT_CODE 6540
+#define PRODUCT_CODE 6587
 #define CONFIG_I2C_PERIPH_ADDR 0x49
 #define CONFIG_ADC 1
 #define CONFIG_PWM 1

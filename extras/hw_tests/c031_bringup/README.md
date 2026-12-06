@@ -1,4 +1,4 @@
-# C031G6 breakout bring-up — PID 6540
+# C031G6 breakout bring-up — PID 6587
 
 These are manual bench tests, not a production PASS/FAIL fixture.
 Compilation and protocol simulation alone do not establish hardware correctness.
@@ -20,7 +20,7 @@ After flashing the STM32, replace the Metro bridge sketch with the desired host 
 ## Firmware and wiring
 
 - Build/upload [c031_gpio_handtest](c031_gpio_handtest/c031_gpio_handtest.ino)
-  to the **STM32C031G6** for unrestricted GPIO/ADC/PWM checks. It reports PID 6540,
+  to the **STM32C031G6** for unrestricted GPIO/ADC/PWM checks. It reports PID 6587,
   address 0x49, and supports ROM entry.
 - After pin checks, upload the
   [default C031 firmware](../../../examples/stm32/example_stm32c031/example_stm32c031.ino)
@@ -163,7 +163,7 @@ provisional 19-byte frame. The uploader requires that observed framing.
   The UART example's two address straps passed all four combinations.
 - Spectrum sampling placed 500/1,000/2,000 Hz test tones in the expected bins
   at two sampling rates, including upper-half bins and rate clamping.
-- The default PID 6540 image passed Arduino host GPIO, 10-bit ADC normalization,
+- The pre-production PID 6540 image passed Arduino host GPIO, 10-bit ADC normalization,
   and 8-/16-bit PWM checks. Its UID matched SWD readout; temperature was about
   35 degrees C. The 50 Hz servo test measured 1/1.5/2 ms pulses within 0.15 ms.
   LED pin readback and NeoPixel command handling passed, without optical proof.
