@@ -3,13 +3,16 @@
 #define PRODUCT_CODE 0
 #define CONFIG_I2C_PERIPH_ADDR 0x49
 #define CONFIG_ADC 1
+#define CONFIG_DAC 1 // True 12-bit analog outputs on PA4 and PA5.
 #define CONFIG_PWM 1
 #define CONFIG_NEOPIXEL 1
 #define CONFIG_ENCODER 1
 #define CONFIG_NUM_ENCODERS 1
 #define CONFIG_ENCODER0_A_PIN 2 // PA2
 #define CONFIG_ENCODER0_B_PIN 3 // PA3
-#define CONFIG_INTERRUPT_PIN 23 // PC14, active-low open-drain output.
+#define CONFIG_INTERRUPT_PIN 30 // PC14, active-low open-drain output.
+#define CONFIG_ADDR_0_PIN 24    // PB8 / AD0: ground for address +1.
+#define CONFIG_ADDR_1_PIN 22    // PC6 / AD1: ground for address +2.
 #define CONFIG_UART 1 // PA0/TX and PA1/RX, USART4, 3.3 V logic.
 #define CONFIG_UART_BUF_MAX 32
 #define CONFIG_SPI 1
@@ -21,11 +24,9 @@
 
 // Reserve the final 2 KiB flash page: application maximum 129024 bytes.
 // EEPROM byte 255 holds the persistent I2C address; erased bytes are 0xFF.
-// I2C is PB7/SDA and PB6/SCL. SWD, PC15 LED, and reset stay reserved.
-// GPIO numbering matches C051, but ADC is D0..7 and D14/15 only.
-// PWM is available on exposed GPIOs except D10/PA12 and D23/PC14.
-// Shared PWM groups: D0/5/13, D6/17, and D7/18; use one pin per group.
-// PA4/PA5 provide PWM here, not DAC. The DAC has no seesaw protocol yet.
+// C031/C051 header numbering: PC15 LED is D31. Open AD0/AD1 for 0x49.
+// I2C is PB7/SDA and PB6/SCL. ADC inputs are D0..7 and D16/17.
+// PA12, PC14 and PC15 have no PWM. Shared groups: D0/5/15, D6/20, D7/21.
 // UART pins are reserved at startup; SPI pins are reserved when configured.
 #include "Adafruit_seesawPeripheral.h"
 

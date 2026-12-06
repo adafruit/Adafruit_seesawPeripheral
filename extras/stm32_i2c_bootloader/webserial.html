@@ -2,18 +2,19 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Adafruit C011 / C031 firmware uploader</title>
+<title>Adafruit STM32 seesaw firmware uploader</title>
 <style>
 :root{color-scheme:dark;font-family:system-ui,sans-serif;background:#11171c;color:#edf3f5}*{box-sizing:border-box}body{max-width:850px;margin:48px auto;padding:0 22px}h1{font-size:2.2rem;margin-bottom:10px}h2{font-size:1.2rem}p,li{line-height:1.6;color:#bacbd4}a{color:#68dccc}.badge{color:#68dccc;letter-spacing:.12em;font-size:.8rem;font-weight:700}.card{background:#1b252d;border:1px solid #384954;border-radius:14px;padding:22px;margin:20px 0}button,.download{font:inherit;border:0;border-radius:8px;padding:12px 18px;background:#68dccc;color:#112626;font-weight:650;cursor:pointer;display:inline-block;text-decoration:none}button:disabled{opacity:.4;cursor:not-allowed}button.secondary{background:#344651;color:white}select,input{font:inherit;padding:8px;border:1px solid #687b88;border-radius:6px;background:#11171c;color:white}label{display:block;margin:14px 0}#drop{border:2px dashed #64828e;padding:30px 18px;text-align:center;border-radius:12px}#drop.over{border-color:#68dccc;background:#203b3e}#file{max-width:100%}#filename{overflow-wrap:anywhere}#log{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;font:13px/1.6 ui-monospace,monospace}progress{width:100%;accent-color:#68dccc;height:14px}.warning{color:#ffcc89}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}small{color:#bacbd4}.hidden{display:none!important}
 button.action{border:3px solid #68dccc;padding:9px 15px;background:transparent;color:#68dccc}button.action.connected{background:#68dccc;color:#112626}button[hidden]{display:none}
+#recoveryDetails summary{cursor:pointer}#recoveryDetails summary h2{display:inline}
 dialog{width:min(560px,calc(100% - 32px));max-height:90vh;overflow:auto;background:#1b252d;color:#edf3f5;border:1px solid #64828e;border-radius:16px;padding:28px}dialog::backdrop{background:#080d12cc}dialog h2{font-size:1.5rem;margin-top:10px}#wizardText{white-space:pre-line}#wizardStatus{overflow-wrap:anywhere}dialog .row{margin-top:22px}
 </style>
-<header><div class="badge">ADAFRUIT · SEESAW PERIPHERAL</div><h1>C011 / C031 firmware uploader</h1><p>Update or back up your STM32 through an Arduino USB-to-I²C bridge.</p></header>
+<header><div class="badge">ADAFRUIT · SEESAW PERIPHERAL</div><h1>STM32 seesaw firmware uploader</h1><p>Update or back up your C011, C031, C051, or G071 through an Arduino USB-to-I²C bridge.</p></header>
 <section class="card"><h2>1. Connect the bridge</h2><ol>
 <li><a href="serial_i2c_bridge/serial_i2c_bridge.ino" download>Download the bridge sketch</a> and upload it to your host board. On native-USB ESP32, enable <strong>USB CDC On Boot</strong>. Close Serial Monitor.</li>
 <li>Connect the host’s default I²C bus using STEMMA QT. For direct wiring, use a level shifter.</li>
 <li>Connect only one STM32. Power-cycle a factory-blank chip before starting.</li></ol>
-<p class="warning">Use firmware up to 30 KiB; EEPROM and boot options are preserved. Keep power stable and this tab visible. Failed writes may require ST-Link recovery.</p>
+<p class="warning">Keep power stable and this tab visible. Use firmware built for your exact chip.</p>
 <p id="compat" class="warning"></p><button id="connect" class="action">Connect bridge</button> <span id="connection">Not connected</span></section>
 <section id="deviceStep" class="card" hidden><h2>2. Enter the bootloader</h2>
 <p id="profileInfo"></p>
@@ -23,22 +24,27 @@ dialog{width:min(560px,calc(100% - 32px));max-height:90vh;overflow:auto;backgrou
 <button id="bootRom" disabled>Enter bootloader</button>
 <p id="deviceStatus" role="status" aria-live="polite">Connect the bridge first.</p>
 </section>
-<section id="bootOptionsStep" class="card" hidden><h2>3. BOOT0 recovery</h2>
+<section id="bootOptionsStep" class="card" hidden>
+<details id="recoveryDetails" hidden><summary><h2>3. BOOT0 recovery is enabled</h2></summary>
+<p class="warning">Disabling recovery is not recommended. Failed firmware may then require ST-Link recovery.</p>
+<button id="flashBoot" class="action" disabled>Disable BOOT0 recovery</button>
+</details>
+<div id="recoverySetup"><h2>3. BOOT0 recovery</h2>
 <p id="bootOptions" role="status" aria-live="polite">Enter the bootloader to check recovery.</p>
 <button id="readOptions" class="secondary" disabled>Read / verify boot options</button>
-<p class="warning">Keep power stable. Interrupted writes may need ST-Link recovery. C031 BOOT0 recovery is not yet bench-verified.</p>
-<div class="row"><button id="enableBoot0" class="action" hidden disabled>Enable BOOT0 recovery</button><button id="flashBoot" class="action" hidden disabled>Disable BOOT0 recovery</button></div>
-<p id="disableBoot0Warning" class="warning" hidden>Disabling recovery is not recommended. Failed firmware may then require ST-Link recovery.</p>
+<p class="warning">Keep power stable while changing boot options.</p>
+<button id="enableBoot0" class="action" hidden disabled>Enable BOOT0 recovery</button>
 <button id="resumeOptions" class="secondary hidden">Continue boot-option guide</button>
 <p><small>BOOT0 recovery: B0 low boots your firmware; high enters ROM. Normal flash boot ignores B0.</small></p>
 <p id="optionStatus">Keep the bridge powered and connected until verification passes. Use only 3.3 V for B0.</p>
+</div>
 </section>
 <section id="firmwareStep" class="card" hidden><h2>4. Firmware</h2><div id="drop"><p>Drop a STM32 <strong>.hex</strong> or <strong>.bin</strong> file here</p><input id="file" type="file" accept=".hex,.bin" aria-label="Choose firmware" disabled></div><p id="filename">No file selected.</p>
 <small>Use an application file, not a full-flash backup or bridge firmware.</small>
-<p class="warning">For future I²C updates, use firmware with bootloader entry or enable BOOT0 recovery above.</p>
+<p id="firmwareRecoveryHint" hidden></p>
 <label><input type="checkbox" id="verifyAfterFlash" checked> Verify after flash</label>
 <div class="row"><button id="write" disabled>Write</button><button id="read" class="secondary" disabled>Read</button><button id="verify" class="secondary" disabled>Verify</button><a id="readout" class="download hidden" download>Save readout</a></div>
-<p><small>Write: upload. Read: save a full 32 KiB backup, including EEPROM. Verify: compare without writing.</small></p>
+<p><small>Read saves all flash, including EEPROM. Verify compares without writing.</small></p>
 <p id="status" role="status" aria-live="polite">Ready when you are.</p><progress id="progress" value="0" max="1" aria-label="Upload progress"></progress></section>
 <section class="card"><h2>Activity</h2><pre id="log" aria-label="Activity log"></pre></section>
 <dialog id="bootWizard" aria-labelledby="wizardTitle" aria-describedby="wizardText">
@@ -51,11 +57,12 @@ dialog{width:min(560px,calc(100% - 32px));max-height:90vh;overflow:auto;backgrou
 <script>
 'use strict';
 // ST AN4221 packet encodings; kept in step with i2c_bootloader.py.
-const FLASH_BASE = 0x08000000, FLASH_SIZE = 32768, PAGE_SIZE = 2048;
-const APP_SIZE = FLASH_SIZE - PAGE_SIZE, OPTIONS = 0x1fff7800, OPTION_SIZE = 128;
+const FLASH_BASE = 0x08000000, PAGE_SIZE = 2048, OPTIONS = 0x1fff7800, OPTION_SIZE = 128;
 const PROFILES = {
-  c011: {name: 'C011', rom: 0x64, id: 0x0443, hwid: 0x90, ramEnd: 0x20001800, getLength: 20},
-  c031: {name: 'C031', rom: 0x63, id: 0x0453, hwid: 0x91, ramEnd: 0x20003000, getLength: 20}
+  c011: {name: 'C011', rom: 0x64, id: 0x0443, hwid: 0x90, ramEnd: 0x20001800, getLength: 20, flashSize: 32768, sizeAddr: 0x1fff75a0},
+  c031: {name: 'C031', rom: 0x63, id: 0x0453, hwid: 0x91, ramEnd: 0x20003000, getLength: 20, flashSize: 32768, sizeAddr: 0x1fff75a0},
+  c051: {name: 'C051', rom: 0x76, id: 0x044c, hwid: 0x92, ramEnd: 0x20003000, getLength: 20, flashSize: 65536, sizeAddr: 0x1fff75a0},
+  g071: {name: 'G071', rom: 0x51, id: 0x0460, hwid: 0x93, ramEnd: 0x20009000, getLength: 20, flashSize: 131072, sizeAddr: 0x1fff75e0}
 };
 let target = null;
 const ACK = 0x79, BUSY = 0x76;
@@ -70,7 +77,7 @@ const checksum = bytes => [...bytes, bytes.reduce((a, b) => a ^ b, 0)];
 const be32 = n => [Math.floor(n / 0x1000000) % 256, Math.floor(n / 65536) % 256, Math.floor(n / 256) % 256, n % 256];
 function validateImage(image, profile = target) {
   check(profile, 'Connect and detect your STM32 before choosing firmware.');
-  check(image.length >= 8 && image.length <= APP_SIZE, 'Application must be 8–30720 bytes (EEPROM is reserved).');
+  check(image.length >= 8 && image.length <= profile.flashSize - PAGE_SIZE, `Application must be 8–${profile.flashSize - PAGE_SIZE} bytes (EEPROM is reserved).`);
   const view = new DataView(image.buffer, image.byteOffset, image.byteLength);
   const stack = view.getUint32(0, true), entry = view.getUint32(4, true);
   check(stack > 0x20000000 && stack <= profile.ramEnd && stack % 8 === 0, `Invalid ${profile.name} stack pointer; choose firmware for the detected chip.`);
@@ -78,7 +85,9 @@ function validateImage(image, profile = target) {
   return image;
 }
 function parseHex(text) {
-  const data = new Uint8Array(APP_SIZE).fill(255), used = new Uint8Array(APP_SIZE);
+  check(target, 'Detect your STM32 before choosing firmware.');
+  const appSize = target.flashSize - PAGE_SIZE;
+  const data = new Uint8Array(appSize).fill(255), used = new Uint8Array(appSize);
   let base = 0, end = 0, eof = false;
   for (const [index, raw] of text.trim().split(/\r?\n/).entries()) {
     const line = raw.trim();
@@ -91,7 +100,7 @@ function parseHex(text) {
     if (type === 0) {
       check(address + count <= 65536, 'HEX record crosses a 64 KiB boundary.');
       const offset = base + address - FLASH_BASE;
-      check(offset >= 0 && offset + count <= APP_SIZE, 'HEX contains data outside the selected-target application area (or in reserved EEPROM).');
+      check(offset >= 0 && offset + count <= appSize, 'HEX contains data outside the selected-target application area (or in reserved EEPROM).');
       payload.forEach((value, i) => {
         check(!used[offset + i], 'Overlapping HEX data records.');
         used[offset + i] = 1; data[offset + i] = value;
@@ -209,12 +218,10 @@ class Bootloader {
     await this.command(GET); const info = await this.read(this.profile.getLength);
     log(`${this.profile.name} GET: count ${info[0]}, protocol 0x${hex(info[1])}; expected count ${this.profile.getLength - 2}.`);
     await this.ack();
-    check(info[0] === this.profile.getLength - 2 && info[1] === 0x11 && [READ, GO, WRITE, ERASE].every(v => info.slice(2).includes(v)), 'Unsupported ROM version/layout/commands; no write attempted.');
-    if (this.profile.id === PROFILES.c031.id) {
-      // ST stm32c031xx.h: the factory halfword is flash capacity in KiB.
-      const size = await this.readMemory(0x1fff75a0, 2);
-      check(size[0] + size[1] * 256 === 32, 'C031 target is not the required 32 KiB part; no write attempted.');
-    }
+    const versionOK = info[1] === 0x11 || (this.profile.flashSize > 32768 && info[1] === 0x12);
+    check(info[0] === this.profile.getLength - 2 && versionOK && [READ, GO, WRITE, ERASE].every(v => info.slice(2).includes(v)), 'Unsupported ROM version/layout/commands; no write attempted.');
+    const size = await this.readMemory(this.profile.sizeAddr, 2);
+    check((size[0] + size[1] * 256) * 1024 === this.profile.flashSize, `${this.profile.name} target is not the required ${this.profile.flashSize / 1024} KiB part; no write attempted.`);
     log(`${this.profile.name} ROM identified: 0x${this.profile.id.toString(16)}, protocol 0x${hex(info[1])}.`);
   }
   async readMemory(address, length, progress = () => {}) {
@@ -229,10 +236,12 @@ class Bootloader {
   }
   async erase(length) {
     const pages = Math.ceil(length / PAGE_SIZE);
-    check(pages >= 1 && pages <= 15, 'Refusing to erase EEPROM.');
-    await this.command(ERASE); await this.write(checksum([0, pages - 1])); await this.ack();
-    const list = []; for (let page = 0; page < pages; page++) list.push(0, page);
-    await this.write(checksum(list)); await this.ack();
+    check(pages >= 1 && pages < this.profile.flashSize / PAGE_SIZE, 'Refusing to erase EEPROM.');
+    for (let page = 0; page < pages; page++) {
+      await this.command(ERASE); await this.write(checksum([0, 0])); await this.ack();
+      await this.write(checksum([0, page])); await this.ack();
+      if (this.profile === PROFILES.g071) await sleep(40); // AN2606 G071 V11.3.
+    }
   }
   async program(image, progress = () => {}) {
     validateImage(image, this.profile);
@@ -264,7 +273,15 @@ function controls() {
   $('readOptions').hidden = bootRecovery !== null && !optionPending && !optionStopped;
   $('enableBoot0').disabled = $('flashBoot').disabled = busy || !bridge || !romReady || bootRecovery === null || optionPending || optionStopped;
   $('enableBoot0').hidden = bootRecovery !== false;
-  $('flashBoot').hidden = $('disableBoot0Warning').hidden = bootRecovery !== true;
+  const recoveryEnabled = bootRecovery === true && !optionPending && !optionStopped;
+  $('recoverySetup').hidden = recoveryEnabled;
+  $('recoveryDetails').hidden = !recoveryEnabled;
+  if (!recoveryEnabled) $('recoveryDetails').open = false;
+  const hint = $('firmwareRecoveryHint');
+  hint.hidden = bootRecovery === null || optionPending || optionStopped;
+  hint.classList.toggle('warning', bootRecovery === false);
+  hint.textContent = recoveryEnabled ? 'BOOT0 recovery is enabled for future I²C updates.'
+    : 'For future I²C updates, use firmware with bootloader entry or enable BOOT0 recovery in step 3.';
   $('scan').disabled = busy || !bridge;
   $('resumeOptions').classList.toggle('hidden', !optionPending && !optionStopped);
   $('resumeOptions').disabled = busy || !bridge;
@@ -300,7 +317,7 @@ function selectDevice() {
     }
     $('profileInfo').textContent = `${target.name} detected — ROM 0x${hex(target.rom)}.`;
     romReady = selected.kind === 'rom';
-  } else $('profileInfo').textContent = 'Select a detected C011 or C031.';
+  } else $('profileInfo').textContent = 'Select a detected STM32.';
   if (romReady) $('deviceStatus').textContent = optionPending
     ? 'ROM found. Click Read / verify boot options.'
     : 'ROM found.';
@@ -354,7 +371,7 @@ async function scanDevices(afterReset = false) {
     targetResetConfirmed = afterReset;
     showDevices();
     if (!addresses.length) $('deviceStatus').textContent = 'No I²C devices found. Check STM32 power, SDA/SCL and common ground, then scan again. A factory-blank STM32 may need a power-cycle.';
-    else if (!devices.some(device => device.kind !== 'unknown')) $('deviceStatus').textContent = 'Devices responded, but no supported target was identified. Check the board/firmware. Addresses 0x63 and 0x64 are reserved here for ROM.';
+    else if (!devices.some(device => device.kind !== 'unknown')) $('deviceStatus').textContent = 'Devices responded, but no supported target was identified.';
   } catch (error) {
     devices = []; showDevices(); $('deviceStatus').textContent = error.message; log(error.message);
   } finally { busy = false; controls(); }
@@ -439,13 +456,13 @@ async function runOperation(operation) {
     const rom = new Bootloader(bridge);
     status('Identifying factory ROM…'); await rom.identify();
     if (operation === 'read') {
-      const data = await rom.readMemory(FLASH_BASE, FLASH_SIZE, p => status('Reading flash…', p));
+      const data = await rom.readMemory(FLASH_BASE, target.flashSize, p => status('Reading flash…', p));
       if (readoutURL) URL.revokeObjectURL(readoutURL);
       readoutURL = URL.createObjectURL(new Blob([data], {type: 'application/octet-stream'}));
       $('readout').href = readoutURL;
       $('readout').download = `${target.name.toLowerCase()}-read-${new Date().toISOString().replace(/[:.]/g, '-')}.bin`;
       $('readout').classList.remove('hidden'); $('readout').click();
-      log('Read all 32768 flash bytes, including EEPROM. Download requested; no flash writes or Go sent.');
+      log(`Read all ${target.flashSize} flash bytes, including EEPROM. Download requested; no flash writes or Go sent.`);
       status('Backup downloaded; use Save readout if needed. Power-cycle to run your firmware.', 1);
       return;
     }
@@ -460,7 +477,8 @@ async function runOperation(operation) {
     }
     status('Reading EEPROM and boot options…');
     const options = await rom.readMemory(OPTIONS, OPTION_SIZE);
-    const eeprom = await rom.readMemory(FLASH_BASE + APP_SIZE, PAGE_SIZE);
+    const eepromAddress = FLASH_BASE + target.flashSize - PAGE_SIZE;
+    const eeprom = await rom.readMemory(eepromAddress, PAGE_SIZE);
     status('Erasing required application pages…'); changed = true; await rom.erase(firmware.image.length);
     log('Application pages erased; EEPROM page excluded.');
     const padded = await rom.program(firmware.image, p => status('Writing firmware…', p));
@@ -470,7 +488,7 @@ async function runOperation(operation) {
       log('Every programmed byte verified.');
     } else log('Firmware written; application readback verification skipped.');
     status('Checking EEPROM and boot options…');
-    check(equal(await rom.readMemory(FLASH_BASE + APP_SIZE, PAGE_SIZE), eeprom), 'EEPROM page changed.');
+    check(equal(await rom.readMemory(eepromAddress, PAGE_SIZE), eeprom), 'EEPROM page changed.');
     check(equal(await rom.readMemory(OPTIONS, OPTION_SIZE), options), 'Option bytes changed.');
     log('EEPROM and option bytes verified unchanged.');
     await rom.go();

@@ -323,24 +323,55 @@ const uint32_t pwmPins[SEESAW_STM32_PIN_COUNT] = {PA0_ALT1,
                                                   PNUM_NOT_DEFINED,
                                                   PC14,
                                                   PC15};
-#elif defined(ARDUINO_GENERIC_C051G8UX)
-// Keep the C031 timer assignments. C051's extra TIM2 changes alternate indices.
-const uint16_t pwmPins[SEESAW_STM32_PIN_COUNT] = {
-    PA0_ALT2, PA1_ALT2, PA2,  PA3_ALT1, PA4_ALT1, PA5,  PA6,      PA7_ALT1,
-    PA8_ALT3, PA11,     PA12, PA13,     PA14,     PA15, PB0_ALT1, PB1_ALT2,
-    PB3,      PB4,      PB5,  PB6,      PB7,      PB8,  PC6_ALT1, PC14};
 #elif defined(ARDUINO_GENERIC_G071GBUX)
 // G071: PA2/PA3 use TIM15, PB1 uses ALT1, and PC14 has no PWM output.
-const uint16_t pwmPins[SEESAW_STM32_PIN_COUNT] = {
-    PA0, PA1,  PA2_ALT1, PA3_ALT1, PA4,  PA5,  PA6,      PA7_ALT1,
-    PA8, PA11, PA12,     PA13,     PA14, PA15, PB0_ALT1, PB1_ALT1,
-    PB3, PB4,  PB5,      PB6,      PB7,  PB8,  PC6,      PC14};
+const uint16_t pwmPins[SEESAW_STM32_PIN_COUNT] = {PA0,
+                                                  PA1,
+                                                  PA2_ALT1,
+                                                  PA3_ALT1,
+                                                  PA4,
+                                                  PA5,
+                                                  PA6,
+                                                  PA7_ALT1,
+                                                  PA8,
+                                                  PNUM_NOT_DEFINED,
+                                                  PNUM_NOT_DEFINED,
+                                                  PA11,
+                                                  PNUM_NOT_DEFINED,
+                                                  PNUM_NOT_DEFINED,
+                                                  PNUM_NOT_DEFINED,
+                                                  PA15,
+                                                  PB0_ALT1,
+                                                  PB1_ALT1,
+                                                  PNUM_NOT_DEFINED,
+                                                  PB3,
+                                                  PB4,
+                                                  PB5,
+                                                  PC6,
+                                                  PNUM_NOT_DEFINED,
+                                                  PB8,
+                                                  PNUM_NOT_DEFINED,
+                                                  PNUM_NOT_DEFINED,
+                                                  PNUM_NOT_DEFINED,
+                                                  PNUM_NOT_DEFINED,
+                                                  PNUM_NOT_DEFINED,
+                                                  PNUM_NOT_DEFINED,
+                                                  PNUM_NOT_DEFINED};
 #else
-// C031: select normal rather than complementary outputs. Several pins share
-// timer channels; see the README before enabling those outputs together.
-// Core pin indices, alternate-function flags and PNUM_NOT_DEFINED fit in 16 bits.
-const uint16_t pwmPins[SEESAW_STM32_PIN_COUNT] = {PA0_ALT1,
-                                                  PA1_ALT1,
+// C031/C051: select normal rather than complementary outputs. Several pins
+// share timer channels; see the README before enabling those outputs together.
+// Core pin indices, alternate-function flags and PNUM_NOT_DEFINED fit in 16
+// bits.
+#if defined(ARDUINO_GENERIC_C051G8UX)
+// C051 adds TIM2, shifting these core alternates for the same board timers.
+constexpr uint16_t pwmPA0 = PA0_ALT2, pwmPA1 = PA1_ALT2;
+constexpr uint16_t pwmPC6 = PC6_ALT1, pwmPC15 = PC15_ALT1;
+#else
+constexpr uint16_t pwmPA0 = PA0_ALT1, pwmPA1 = PA1_ALT1;
+constexpr uint16_t pwmPC6 = PC6, pwmPC15 = PC15;
+#endif
+const uint16_t pwmPins[SEESAW_STM32_PIN_COUNT] = {pwmPA0,
+                                                  pwmPA1,
                                                   PA2,
                                                   PA3_ALT1,
                                                   PA4_ALT1,
@@ -361,7 +392,7 @@ const uint16_t pwmPins[SEESAW_STM32_PIN_COUNT] = {PA0_ALT1,
                                                   PB3,
                                                   PB4,
                                                   PB5,
-                                                  PC6,
+                                                  pwmPC6,
                                                   PNUM_NOT_DEFINED,
                                                   PB8,
                                                   PNUM_NOT_DEFINED,
@@ -370,7 +401,7 @@ const uint16_t pwmPins[SEESAW_STM32_PIN_COUNT] = {PA0_ALT1,
                                                   PNUM_NOT_DEFINED,
                                                   PNUM_NOT_DEFINED,
                                                   PC14,
-                                                  PC15};
+                                                  pwmPC15};
 #endif
 
 #if CONFIG_FHT
@@ -493,6 +524,39 @@ void stopPWM(uint8_t pin) {
 #endif
 }
 #endif
+#if CONFIG_DAC
+constexpr uint8_t dacPin1 = 4, dacPin2 = 5; ///< PA4/OUT1 and PA5/OUT2.
+volatile uint8_t dacStatus = 0;             ///< Result of the last DAC write.
+
+/** @brief Release only this output; the other DAC channel stays live. */
+void stopDAC(uint8_t pin) {
+  if (__HAL_RCC_DAC1_IS_CLK_ENABLED()) {
+    if (pin == dacPin1) {
+      CLEAR_BIT(DAC1->CR, DAC_CR_EN1);
+    } else if (pin == dacPin2) {
+      CLEAR_BIT(DAC1->CR, DAC_CR_EN2);
+    }
+  }
+}
+
+/** @brief Set a validated output in buffered, software-fed 12-bit mode. */
+void writeDAC(uint8_t pin, uint16_t value) {
+#if CONFIG_PWM || CONFIG_PWM_16BIT
+  stopPWM(pin);
+#endif
+  pinMode(corePin(pin), INPUT_ANALOG);
+  __HAL_RCC_DAC1_CLK_ENABLE();
+  // Reset defaults select buffered external output and no trigger. Write the
+  // selected channel only: resetting DAC1 would interrupt the other output.
+  if (pin == dacPin1) {
+    SET_BIT(DAC1->CR, DAC_CR_EN1);
+    DAC1->DHR12R1 = value;
+  } else {
+    SET_BIT(DAC1->CR, DAC_CR_EN2);
+    DAC1->DHR12R2 = value;
+  }
+}
+#endif
 #if CONFIG_FHT
 /** @brief Reject ADC inputs already owned by another enabled feature. */
 bool spectrumPinAvailable(uint8_t pin) {
@@ -514,6 +578,13 @@ bool spectrumPinAvailable(uint8_t pin) {
 #endif
 #if CONFIG_PWM || CONFIG_PWM_16BIT
   if (pwmActive & bit) {
+    return false;
+  }
+#endif
+#if CONFIG_DAC
+  if (__HAL_RCC_DAC1_IS_CLK_ENABLED() &&
+      ((pin == dacPin1 && (DAC1->CR & DAC_CR_EN1)) ||
+       (pin == dacPin2 && (DAC1->CR & DAC_CR_EN2)))) {
     return false;
   }
 #endif
@@ -594,6 +665,9 @@ void applyGPIO(uint32_t pins) {
 #if CONFIG_PWM || CONFIG_PWM_16BIT
     stopPWM(pin);
 #endif
+#if CONFIG_DAC
+    stopDAC(pin);
+#endif
     if (direction & bit) {
       digitalWrite(corePin(pin), (output & bit) ? HIGH : LOW);
       pinMode(corePin(pin), OUTPUT);
@@ -619,8 +693,8 @@ uint8_t firstUARTStatus() {
 uint8_t firstUARTData() { return CONFIG_UART_SERCOM.peek(); }
 #endif
 
-#if defined(ARDUINO_GENERIC_C031G6UX)
-/** @brief Read the C031's high GPIO byte without scanning lower pins. */
+#if defined(SEESAW_STM32_SHARED_PIN_MAP)
+/** @brief Read the high GPIO byte without scanning lower pins. */
 uint8_t firstGPIOByte() {
   uint8_t value = 0;
   if (AVAILABLE_GPIO & (1UL << 24)) {
@@ -666,9 +740,9 @@ void prepareFirstByte() {
 #endif
     // All supported OPTIONS bits are below bit 24.
   }
-#if defined(ARDUINO_GENERIC_C031G6UX)
+#if defined(SEESAW_STM32_SHARED_PIN_MAP)
   else if (selectedBase == SEESAW_GPIO_BASE) {
-    // C031 D24/PB8, D30/PC14 and D31/PC15 occupy the first reply byte.
+    // D24/PB8, D30/PC14 and D31/PC15 occupy the first reply byte.
     if (selectedRegister == SEESAW_GPIO_BULK) {
       seesawWire.setFirstByte(firstGPIOByte);
     }
@@ -699,6 +773,12 @@ void prepareFirstByte() {
     } else if (selectedRegister == SEESAW_SPECTRUM_RATE) {
       seesawWire.setFirstByte(&spectrumRate);
     }
+  }
+#endif
+#if CONFIG_DAC
+  else if (selectedBase == SEESAW_DAC_BASE &&
+           selectedRegister == SEESAW_DAC_STATUS) {
+    seesawWire.setFirstByte(&dacStatus);
   }
 #endif
 #if CONFIG_PWM || CONFIG_PWM_16BIT
@@ -939,6 +1019,9 @@ void reset() {
   spiAbortPending = false;
 #endif
   direction = output = pull = 0;
+#if CONFIG_DAC
+  dacStatus = 0;
+#endif
 #if CONFIG_INTERRUPT
   g_irqGPIO = g_irqFlags = 0;
 #endif
@@ -1222,6 +1305,9 @@ int32_t Adafruit_seesawPeripheral_readADC(uint8_t pin) {
   using namespace SeesawSTM32;
   if (!adcReady)
     return -1;
+#if CONFIG_DAC
+  stopDAC(pin);
+#endif
 #if CONFIG_PWM || CONFIG_PWM_16BIT
   stopPWM(pin);
 #endif
@@ -1243,6 +1329,9 @@ int32_t Adafruit_seesawPeripheral_readADC(uint8_t pin) {
  */
 void Adafruit_seesawPeripheral_setPWM(uint8_t pin, uint16_t value) {
   using namespace SeesawSTM32;
+#if CONFIG_DAC
+  stopDAC(pin);
+#endif
   pwmValues[pin] = value;
   analogWriteFrequency(pwmFrequency);
   writePWM(pin, value);
@@ -1278,6 +1367,9 @@ void Adafruit_seesawPeripheral_showPixels(void) {
   }
 #if CONFIG_PWM || CONFIG_PWM_16BIT
   stopPWM(g_neopixel_pin);
+#endif
+#if CONFIG_DAC
+  stopDAC(g_neopixel_pin);
 #endif
   pixels.setPin(corePin(g_neopixel_pin));
   pixels.byteLength(g_neopixel_bufsize);

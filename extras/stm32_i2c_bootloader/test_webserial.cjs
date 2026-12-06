@@ -24,6 +24,10 @@ assert.match(html, /id="wizardScan" class="action hidden"/);
 assert.match(html, /button\[hidden\]\{display:none\}/);
 assert.ok(html.indexOf('3. BOOT0 recovery') < html.indexOf('4. Firmware'));
 assert.match(html, /Disabling recovery is not recommended/);
+const disclosure = html.match(/<details id="recoveryDetails" hidden>([\s\S]*?)<\/details>/)[1];
+assert.match(disclosure, /<summary>.*BOOT0 recovery is enabled.*<\/summary>/);
+assert.match(disclosure, /Disabling recovery is not recommended/);
+assert.match(disclosure, /id="flashBoot"/);
 const elements = new Map();
 const windowEvents = new Map();
 let downloadedBlob;
@@ -81,7 +85,7 @@ assert.throws(() => parseHex([header, record(0, 0, [...image.slice(0, 8)]), reco
 
 // Simulate the exact W/U transport boundary, including all AN4221 packets.
 class ROM {
-  constructor(profile = PROFILES.c011) { this.profile = profile; this.memory = new Uint8Array(32768).fill(255); this.memory.fill(0x5A, 30720); this.options = new Uint8Array(128).fill(0xAA); this.reads = []; this.goRequested = false; this.queue = []; this.state = 'command'; this.writes = 0; this.erases = []; this.failWrite = false; }
+  constructor(profile = PROFILES.c011) { this.profile = profile; this.memory = new Uint8Array(profile.flashSize).fill(255); this.memory.fill(0x5A, profile.flashSize - 2048); this.options = new Uint8Array(128).fill(0xAA); this.reads = []; this.goRequested = false; this.queue = []; this.state = 'command'; this.writes = 0; this.erases = []; this.failWrite = false; }
   async close() { this.closed = true; }
   async command(operation, values) {
     assert.equal(values[0], this.profile.rom);
@@ -94,7 +98,7 @@ class ROM {
     if (this.state === 'command') {
       assert.equal(bytes[1], bytes[0] ^ 255); this.code = bytes[0]; ack();
       if (this.code === 2) { this.queue.push([1, this.profile.id >> 8, this.profile.id & 255]); ack(); }
-      else if (this.code === 0) { this.queue.push([...observedGetFrame]); ack(); }
+      else if (this.code === 0) { const frame = [...observedGetFrame]; if (this.profile === PROFILES.g071) frame[1] = 0x12; this.queue.push(frame); ack(); }
       else this.state = this.code === 0x45 ? 'page-count' : 'address';
     } else if (this.state === 'address') {
       assert.equal(bytes.reduce((a, b) => a ^ b, 0), 0);
@@ -105,13 +109,13 @@ class ROM {
       assert.equal(bytes.reduce((a, b) => a ^ b, 0), 0); this.pages = bytes[0] * 256 + bytes[1] + 1; this.state = 'pages'; ack();
     } else if (this.state === 'pages') {
       assert.equal(bytes.length, this.pages * 2 + 1); assert.equal(bytes.reduce((a, b) => a ^ b, 0), 0);
-      for (let i = 0; i < this.pages; i++) { const page = bytes[i * 2] * 256 + bytes[i * 2 + 1]; assert.ok(page < 15); this.erases.push(page); this.memory.fill(255, page * 2048, (page + 1) * 2048); }
+      for (let i = 0; i < this.pages; i++) { const page = bytes[i * 2] * 256 + bytes[i * 2 + 1]; assert.ok(page < this.memory.length / 2048 - 1); this.erases.push(page); this.memory.fill(255, page * 2048, (page + 1) * 2048); }
       this.state = 'command'; ack();
     } else if (this.code === 0x11) {
       assert.equal(bytes[1], bytes[0] ^ 255); ack();
       this.reads.push({address: this.address, count: bytes[0] + 1, beforeErase: this.erases.length === 0});
-      if (this.address === 0x1FFF75A0) {
-        this.queue.push([this.flashKiB || 32, 0]); this.state = 'command'; return 'OK';
+      if (this.address === (this.profile.hwid === 0x93 ? 0x1FFF75E0 : 0x1FFF75A0)) {
+        this.queue.push([this.flashKiB || this.memory.length / 1024, 0]); this.state = 'command'; return 'OK';
       }
       const optionRead = this.address >= 0x1FFF7800;
       const memory = optionRead ? this.options : this.memory;
@@ -121,7 +125,7 @@ class ROM {
       assert.equal(this.code, 0x32); assert.equal(bytes.reduce((a, b) => a ^ b, 0), 0);
       const block = bytes.slice(1, -1); assert.equal(block.length, bytes[0] + 1); assert.equal(block.length % 8, 0); assert.equal(this.address % 8, 0);
       if (this.failWrite) throw new Error('injected write failure');
-      assert.ok(this.address >= base && this.address + block.length <= base + 30720);
+      assert.ok(this.address >= base && this.address + block.length <= base + this.memory.length - 2048);
       this.memory.set(block, this.address - base); this.writes++; this.state = 'command'; ack();
     }
     return 'OK';
@@ -240,15 +244,25 @@ class ROM {
   assert.equal(query.closed, undefined);
   assert.equal(elements.get('bootOptions').textContent, 'BOOT0 recovery is enabled.');
   assert.equal(elements.get('enableBoot0').hidden, true);
-  assert.equal(elements.get('flashBoot').hidden, false);
-  assert.equal(elements.get('disableBoot0Warning').hidden, false);
+  const details = elements.get('recoveryDetails'), hint = elements.get('firmwareRecoveryHint');
+  assert.equal(elements.get('recoverySetup').hidden, true);
+  assert.equal(details.hidden, false);
+  assert.equal(details.open, false);
+  assert.equal(hint.hidden, false);
+  assert.match(hint.textContent, /is enabled for future I²C updates/);
+  details.open = true;
+  vm.runInContext('controls()', context);
+  assert.equal(details.open, true, 'Keep the disclosure open while the user is reading it');
   assert.match(elements.get('optionStatus').textContent, /no option write/);
   const disabledSummary = summary.replace('nBOOT_SEL=0', 'nBOOT_SEL=1');
   const disabledQuery = installOptions([optionDump, disabledSummary]);
   await vm.runInContext('runBootOptions()', context);
   assert.equal(elements.get('enableBoot0').hidden, false);
-  assert.equal(elements.get('flashBoot').hidden, true);
-  assert.equal(elements.get('disableBoot0Warning').hidden, true);
+  assert.equal(elements.get('recoverySetup').hidden, false);
+  assert.equal(details.hidden, true);
+  assert.equal(details.open, false);
+  assert.equal(hint.hidden, false);
+  assert.match(hint.textContent, /enable BOOT0 recovery in step 3/);
   assert.deepEqual(disabledQuery.commands.map(command => Array.from(command)), [['O', 0x64]], 'Reading options never sends setter arguments');
 
   const enable = installOptions([optionDump, summary, ack, 'Keep bridge powered. Reset/power-cycle C011 before another option write', 'Re-enter ROM, then query O 64 (or O 49 from running seesaw) to verify']);
@@ -269,7 +283,9 @@ class ROM {
   await vm.runInContext('runBootOptions("flash"); runOperation("read");', context);
   assert.equal(enable.commands.length, 1, 'No write or unrelated operation during pending verification');
   assert.equal(elements.get('enableBoot0').hidden, true);
-  assert.equal(elements.get('flashBoot').hidden, true, 'Do not infer the new state before readback');
+  assert.equal(details.hidden, true, 'Do not infer the new state before readback');
+  assert.equal(elements.get('recoverySetup').hidden, false);
+  assert.equal(hint.hidden, true);
   enable.replies = [optionDump, summary, verified];
   vm.runInContext('romReady = true;', context);
   await vm.runInContext('runBootOptions()', context);
@@ -392,13 +408,15 @@ class ROM {
   assert.equal(elements.get('enableBoot0').disabled, false, 'Ordinary scan permits opening the guide');
   assert.equal(vm.runInContext('targetResetConfirmed', context), false, 'Ordinary scan is not reset confirmation');
   assert.deepEqual(romOnly.commands.filter(command => command[0] === 'O'), [['O', 0x64]], 'Already-in-ROM detection automatically reads options');
-  assert.equal(elements.get('flashBoot').hidden, false);
+  assert.equal(details.hidden, false);
   assert.equal(elements.get('readOptions').hidden, true, 'Successful automatic reads need no manual read button');
   const unreadableOptions = new DiscoveryBridge([0x64]); unreadableOptions.optionReplies = ['ERR option read failed']; installDiscovery(unreadableOptions);
   await vm.runInContext('scanDevices()', context);
   assert.equal(vm.runInContext('bootRecovery', context), null);
   assert.equal(elements.get('enableBoot0').hidden, true);
-  assert.equal(elements.get('flashBoot').hidden, true);
+  assert.equal(details.hidden, true);
+  assert.equal(elements.get('recoverySetup').hidden, false);
+  assert.equal(hint.hidden, true);
   assert.equal(vm.runInContext('optionStopped', context), true);
   assert.equal(unreadableOptions.writes, 0);
   assert.deepEqual(unreadableOptions.commands.filter(command => command[0] === 'O'), [['O', 0x64]]);
@@ -577,7 +595,7 @@ class ROM {
   assert.equal(blank31.goRequested, false);
   assert.deepEqual(blank31.commands.filter(command => command[0] === 'O'), [['O', 0x63]], 'C031 uses its own ROM option query');
   assert.equal(elements.get('enableBoot0').hidden, false);
-  assert.equal(elements.get('flashBoot').hidden, true);
+  assert.equal(details.hidden, true);
   const c031 = new ROM(PROFILES.c031), c031Rom = new Bootloader(c031, PROFILES.c031);
   await c031Rom.identify(); await c031Rom.erase(c031Image.length);
   const c031Padded = await c031Rom.program(c031Image);
@@ -590,6 +608,16 @@ class ROM {
   const smallFlash = new ROM(PROFILES.c031); smallFlash.flashKiB = 16;
   await assert.rejects(() => new Bootloader(smallFlash, PROFILES.c031).identify(), /32 KiB/);
   assert.equal(smallFlash.writes, 0); assert.equal(smallFlash.erases.length, 0);
+  for (const profile of [PROFILES.c051, PROFILES.g071]) {
+    const dut = new ROM(profile), loader = new Bootloader(dut, profile);
+    await loader.identify();
+    await loader.erase(profile.flashSize - 2048);
+    assert.equal(dut.erases.at(-1), profile.flashSize / 2048 - 2);
+    assert.ok(dut.memory.slice(-2048).every(v => v === 0x5A));
+    await assert.rejects(() => loader.erase(profile.flashSize - 2047), /EEPROM/);
+    dut.flashKiB = 32;
+    await assert.rejects(() => loader.identify(), /KiB/);
+  }
   const running31 = new DiscoveryBridge([0x49], PROFILES.c031);
   running31.ids.set(0x49, 'DATA 91'); installDiscovery(running31);
   vm.runInContext('target = null;', context);

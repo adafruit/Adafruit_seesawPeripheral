@@ -1,24 +1,23 @@
-# STM32C011 / STM32C031 I2C bootloading demo
+# STM32 seesaw I2C bootloading
 
-This demo updates a **STM32C011F6 or STM32C031G6 seesaw** over its existing I2C connection.
+Update the following seesaw breakouts over their existing I2C connection.
 An Arduino-compatible host bridges USB serial to I2C (classic AVR,
 Arduino-Pico RP2040/RP2350, ESP32, or ESP8266);
 Python or the standalone Web Serial page handles ST's factory-ROM protocol.
 No BOOT0 wire is needed.
 
-The browser detects C011/C031 automatically; the CLI uses `--target`. C011 Rev Z and C031 Rev Z
-(device 0x10016453) have passed ROM application programming/readback/Go on hardware.
-C031 option writes and physical BOOT0 recovery remain unverified:
+The browser detects the chip automatically; the CLI uses `--target`.
 
-| Target | Seesaw ID | ROM address / device ID | SRAM | GET data frame |
+| Target | Seesaw ID | ROM address / device ID | SRAM | Maximum application |
 | --- | --- | --- | --- | --- |
-| C011F6 | 0x90 | 0x64 / 0x0443 | 6 KiB | 20 bytes, 18 commands (observed Rev Z) |
-| C031G6 | 0x91 | 0x63 / 0x0453 | 12 KiB | 20 bytes, 18 commands (observed device 0x10016453) |
+| C011F6 | 0x90 | 0x64 / 0x0443 | 6 KiB | 30 KiB |
+| C031G6 | 0x91 | 0x63 / 0x0453 | 12 KiB | 30 KiB |
+| C051G8 | 0x92 | 0x76 / 0x044C | 12 KiB | 62 KiB |
+| G071GB | 0x93 | 0x51 / 0x0460 | 36 KiB | 126 KiB |
 
-Both use 32 KiB flash, 2 KiB pages, a 30 KiB application limit and the
-128-byte option area at 0x1FFF7800. Device ID and command-layout checks fail
-closed before erase/write if the connected ROM differs. C031's exact GET
-frame was confirmed on device 0x10016453; option-write behavior still needs verification.
+Each updater checks the ROM ID, commands and factory flash capacity before
+programming. It reserves the last 2 KiB page for EEPROM. On G071 it erases
+one page at a time and waits at least 40 ms before the next operation (AN2606).
 [AN2606 section 6](https://www.st.com/resource/en/application_note/cd00167594-stm32-microcontroller-system-memory-boot-mode-stmicroelectronics.pdf)
 lists C031 ROM V5.2 (distinct from its I2C protocol version), address 0x63,
 and external pull-ups on PB6/PB7.
@@ -28,7 +27,6 @@ and the same implemented option-register masks used for C011.
 Before C031 firmware operations, its factory flash-size halfword at 0x1FFF75A0
 must report 32 KiB; a 16 KiB C031x4 is rejected.
 
-C051, G071 and other STM32 parts are not supported by this uploader.
 Running seesaw firmware needs CONFIG_BOOTLOADER and the B0 07 10 AD entry key.
 Both frontends also accept targets already in ROM (CLI: --rom).
 
@@ -46,13 +44,14 @@ in desktop Chrome or Edge. Alternatively, download `webserial.html` and open
 that standalone file locally. Ordinary HTTP LAN hosting cannot use Web Serial.
 
 1. Upload the latest bridge sketch and connect its USB serial port on the page.
-   The page scans the I2C bus and detects C011 or C031 from its chip ID.
+   The page scans the I2C bus and identifies the connected STM32.
 2. In **Enter the bootloader**, select the detected STM32 seesaw and click
    **Enter bootloader**. If a factory-blank or manually booted STM32 is
    already in ROM at its target address, the page identifies it directly and reports ready.
    Keep one target connected during programming or option changes.
 3. **BOOT0 recovery** reads the options automatically once ROM is ready.
-   Enable recovery if it is off, or leave it enabled. Disabling it is not recommended.
+   Enable recovery if it is off. If enabled, step 3 collapses; expand it only
+   to disable recovery (not recommended).
    Changes still require the reset/write/verify guide; the automatic read never writes options.
 4. In **Firmware**, drop the matching application HEX or BIN file onto the page. BIN starts at
    `0x08000000`; HEX uses absolute flash addresses and checked record checksums.
@@ -65,12 +64,12 @@ that standalone file locally. Ordinary HTTP LAN hosting cannot use Web Serial.
 5. Power-cycle the STM32 to confirm the application starts normally.
 
 Files stay on your computer. No Python installation is needed. The page rejects
-images over 30720 bytes, bad vectors, overlapping HEX records, and data outside
+images over the detected chip's application limit, bad vectors, overlapping HEX records, and data outside
 the application area, including the reserved EEPROM page. Firmware Write never
 changes boot options or protection; boot-option changes use the separate controls
 below. Keep the tab visible and power stable during programming.
 If programming fails, stop and recover with SWD; there is no automatic retry.
-**Read** downloads a full 32768-byte BIN backup, including EEPROM, without
+**Read** downloads a full-chip BIN backup, including EEPROM, without
 requiring a selected firmware file. If the browser blocks the automatic download,
 use **Save readout**. This full-flash backup is not an application input for Write.
 **Verify** compares the selected firmware and its doubleword padding with flash
@@ -90,10 +89,10 @@ The Python updater's seesaw restart checks below remain separate.
 
 The bridge's `S` command scans addresses `0x08`–`0x77` and returns `SCAN`
 followed by responding hexadecimal addresses. It uses a complete read-only
-GET_ID transaction at ROM addresses `0x63`/`0x64`; empty write probes there
+GET_ID transaction at the four ROM addresses in the table; empty write probes there
 can make subsequent C031 ROM commands time out. Other addresses use address-only
 probes. The page queries
-the seesaw hardware ID at responding addresses except 0x63/0x64.
+the seesaw hardware ID at other responding addresses.
 Both ROM addresses are checked using their device ID and supported command
 layout. Never send seesaw register bytes to either ROM parser. Unknown devices
 are listed but disabled. Multiple supported devices require a selection.
@@ -103,7 +102,7 @@ Scanning does not send a boot-entry key, erase flash, or write options. Boot
 entry rechecks the seesaw ID and destination-address occupancy before the key.
 If an older bridge sketch rejects `S`, the page asks you to upload the new sketch.
 As with any shared I2C bus, duplicate addresses cannot be distinguished; keep
-only one device in ROM. A seesaw configured at `0x63` or `0x64` must be moved to another
+only one device in ROM. A seesaw configured at one of the four ROM addresses must be moved to another
 address before this guided workflow can use it.
 
 ### Browser boot-option controls
@@ -158,9 +157,9 @@ section below for recovery precautions and the exact preservation checks.
 The GitHub Pages workflow publishes this page at `/bootloader/` after merging
 to `main`; repository Pages settings must use **GitHub Actions** as the source.
 
-For a C031, use `O 63` where the C011 examples below use `O 64`.
-The bridge detects a running C031 by ID 0x91 at the supplied seesaw address,
-and then uses ROM 0x63. It refuses to switch families while verification of a
+Use `O 63` for C031, `O 76` for C051, or `O 51` for G071 where the C011
+examples below use `O 64`. From a running seesaw, supply its application
+address instead. The bridge refuses to switch families while verification of a
 saved option write is pending. Connect only one target: identical devices
 sharing an address cannot be distinguished.
 
@@ -188,7 +187,7 @@ from a BIN/HEX file; vectors alone cannot prove which MCU an application targets
   level shifter instead. Never connect 5 V pull-ups to a 3.3 V host.
 - Keep power stable, close other programs using the host's serial port, and
   keep an ST-Link/SWD recovery connection available.
-- Connect only one update target; its ROM address is fixed at 0x64 (C011) or 0x63 (C031).
+- Connect only the update target. Disconnect other I²C devices, especially anything sharing a ROM address in the table.
 - For the CLI workflow, install Python 3, Arduino CLI, the host's board core,
   and STM32duino 3.0.0 for compiling these STM32 applications.
   Install this library and its dependencies as described in the main README.
