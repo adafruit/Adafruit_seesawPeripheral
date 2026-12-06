@@ -14,6 +14,8 @@ together in `src/arch/avr/`.
 
 ## Example portability
 
+The STM32 board and peripheral sketches are grouped in [examples/stm32](examples/stm32/).
+
 General feature examples, including `example_eeprom` and the combined-feature
 `example_stm32c011`, are enabled in CI for the larger tinyAVR and supported STM32
 targets. Spectrum capture uses AVR FHT or the STM32 FFT backend. Product examples
@@ -42,7 +44,7 @@ NeoPixel buffers require a larger chip. ATtiny416 is not in the CI matrix.
 ## STM32C011 core support
 
 Select STM32duino's generic **STM32C011F6Ux** target and start with
-`examples/example_stm32c011`. This backend supports GPIO direction, bulk
+`examples/stm32/example_stm32c011`. This backend supports GPIO direction, bulk
 read/write/toggle, pull-up/pull-down selection, optional active-low GPIO change
 interrupts, 12-bit ADC reads, PWM, NeoPixel, encoders, UART, EEPROM,
 and an opt-in SPI controller bridge. Audio spectrum capture is described below.
@@ -68,7 +70,7 @@ temperature. Allow 1 ms between selecting the register and reading it; an
 immediate repeated START returns the previous reading. A failed conversion
 retains the previous reading (zero until the first success) and sets ADC status
 to one. Temperature sensing is disabled with ADC, including in FHT builds.
-`examples/example_stm32_temperature` prints a reading each second on the debug
+`examples/stm32/example_stm32_temperature` prints a reading each second on the debug
 UART (PA0 TX, 115200 baud) while continuing to serve I2C.
 
 All supported STM32 targets expose their factory-programmed 96-bit unique ID
@@ -186,7 +188,7 @@ this key prevents accidental entry, not unauthorized firmware updates.
 
 The STM32C031G6U6 Rev A breakout uses the 28-pin generic **STM32C031G6Ux**
 variant: 32 KiB flash, 12 KiB SRAM, and a 48 MHz peripheral clock.
-`examples/example_stm32c031` enables GPIO, ADC, PWM, NeoPixel, one encoder on
+`examples/stm32/example_stm32c031` enables GPIO, ADC, PWM, NeoPixel, one encoder on
 PA2/PA3, EEPROM, and I2C ROM entry (product **6540**). PC14 is the active-low,
 open-drain interrupt output; PB8 and PC6 are address straps. The provisional hardware ID is `0x91`;
 host libraries must recognize that ID before using their normal `begin()`.
@@ -252,7 +254,7 @@ GenC0.menu.pnum.GENERIC_C031G6UX.build.ldscript=../C031C(4-6)(T-U)/ldscript.ld
 Compile with the EEPROM page reserved:
 
 ```sh
-arduino-cli compile --fqbn "STMicroelectronics:stm32:GenC0:pnum=GENERIC_C031G6UX,xserial=generic,usb=none,opt=oslto,dbg=none,rtlib=nano,upload_method=OpenOCDSTLink" --build-property upload.maximum_size=30720 --library . examples/example_stm32c031
+arduino-cli compile --fqbn "STMicroelectronics:stm32:GenC0:pnum=GENERIC_C031G6UX,xserial=generic,usb=none,opt=oslto,dbg=none,rtlib=nano,upload_method=OpenOCDSTLink" --build-property upload.maximum_size=30720 --library . examples/stm32/example_stm32c031
 ```
 
 The linker uses the 30 KiB application limit and 12 KiB RAM size. This
@@ -267,7 +269,7 @@ too, including **D31** for the onboard LED. Older C051 firmware used dense
 Arduino pin numbers; update sketches that used those numbers before reflashing.
 The C051 hardware ID remains **0x92**.
 
-`examples/example_stm32c051` enables GPIO, ADC, PWM, NeoPixel, encoder, UART,
+`examples/stm32/example_stm32c051` enables GPIO, ADC, PWM, NeoPixel, encoder, UART,
 SPI, and EEPROM together. UART reserves PA0/PA1; the encoder uses PA2/PA3;
 PC14 (D30) is the interrupt output. Leave both address pins open for **0x49**.
 Ground AD0 (PB8/D24) for **0x4A**, AD1 (PC6/D22) for **0x4B**, or both for
@@ -298,7 +300,7 @@ GenC0.menu.pnum.GENERIC_C051G8UX.build.ldscript=../C051C(6-8)(T-U)/ldscript.ld
 ```
 
 ```sh
-arduino-cli compile --fqbn "STMicroelectronics:stm32:GenC0:pnum=GENERIC_C051G8UX,xserial=generic,usb=none,opt=oslto,dbg=none,rtlib=nano,upload_method=OpenOCDSTLink" --build-property upload.maximum_size=63488 --library . examples/example_stm32c051
+arduino-cli compile --fqbn "STMicroelectronics:stm32:GenC0:pnum=GENERIC_C051G8UX,xserial=generic,usb=none,opt=oslto,dbg=none,rtlib=nano,upload_method=OpenOCDSTLink" --build-property upload.maximum_size=63488 --library . examples/stm32/example_stm32c051
 ```
 
 This example is included in the C051 CI platform matrix.
@@ -325,7 +327,7 @@ DAC capability is bit 10 in STATUS OPTIONS. Selecting GPIO, PWM, ADC, or
 NeoPixel output on that pin releases its DAC; configuring SPI takes D4–D7.
 Reset releases both outputs. Near the rails, the buffered output is not exact.
 
-`examples/example_stm32g071` enables GPIO, ADC, DAC, PWM, NeoPixel, encoder, UART,
+`examples/stm32/example_stm32g071` enables GPIO, ADC, DAC, PWM, NeoPixel, encoder, UART,
 SPI, and EEPROM. Its UART is USART4 on PA0/PA1, encoder is PA2/PA3, and
 interrupt output is PC14. The example selects PA4–PA7 through the four
 `CONFIG_SPI_*_PIN` defines; SPI clock requests range from 250 kHz through
@@ -341,14 +343,14 @@ using it. See [ST AN2606](https://www.st.com/resource/en/application_note/cd0016
 This target is already present in STM32duino 3.0.0's board menu:
 
 ```sh
-arduino-cli compile --fqbn "STMicroelectronics:stm32:GenG0:pnum=GENERIC_G071GBUX,xserial=generic,usb=none,opt=oslto,dbg=none,rtlib=nano,upload_method=OpenOCDSTLink" --build-property upload.maximum_size=129024 --library . examples/example_stm32g071
+arduino-cli compile --fqbn "STMicroelectronics:stm32:GenG0:pnum=GENERIC_G071GBUX,xserial=generic,usb=none,opt=oslto,dbg=none,rtlib=nano,upload_method=OpenOCDSTLink" --build-property upload.maximum_size=129024 --library . examples/stm32/example_stm32g071
 ```
 
 This example is included in the G071 CI platform matrix.
 
 ## I2C-to-SPI controller bridge
 
-`examples/example_spi` enables `CONFIG_SPI` alongside GPIO, ADC, and PWM.
+`examples/stm32/example_spi` enables `CONFIG_SPI` alongside GPIO, ADC, and PWM.
 The experimental module at `0x13` supports all four SPI modes, either bit
 order, and held chip select across bounded chunks. Use it for e-paper displays
 or other SPI devices, with ordinary seesaw GPIOs for D/C, reset, or BUSY.
@@ -364,7 +366,7 @@ Read status and consume received data before sending another chunk. See the
 
 ## STM32 audio spectrum
 
-`examples/example_stm32_spectrum` enables the existing `CONFIG_FHT` spectrum
+`examples/stm32/example_stm32_spectrum` enables the existing `CONFIG_FHT` spectrum
 interface on C011, C031, C051, and G071. The STM32 implementation uses the
 STM32duino core's bundled CMSIS-DSP Q15 FFT, not the AVR assembly FHT.
 ADC1 is triggered by TIM3 and writes 128 evenly spaced samples through DMA1
