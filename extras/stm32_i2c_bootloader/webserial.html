@@ -13,7 +13,7 @@ dialog{width:min(560px,calc(100% - 32px));max-height:90vh;overflow:auto;backgrou
 <section class="card"><h2>1. Connect the bridge</h2><ol>
 <li><a href="serial_i2c_bridge/serial_i2c_bridge.ino" download>Download the bridge sketch</a> and upload it to your host board. On native-USB ESP32, enable <strong>USB CDC On Boot</strong>. Close Serial Monitor.</li>
 <li>Connect the host’s default I²C bus using STEMMA QT. For direct wiring, use a level shifter.</li>
-<li>Connect only one STM32. Power-cycle a factory-blank chip before starting.</li></ol>
+<li>Connect only one STM32.</li></ol>
 <p class="warning">Keep power stable and this tab visible. Use firmware built for your exact chip.</p>
 <p id="compat" class="warning"></p><button id="connect" class="action">Connect bridge</button> <span id="connection">Not connected</span></section>
 <section id="deviceStep" class="card" hidden><h2>2. Enter the bootloader</h2>
@@ -371,7 +371,7 @@ async function scanDevices(afterReset = false) {
     }
     targetResetConfirmed = afterReset;
     showDevices();
-    if (!addresses.length) $('deviceStatus').textContent = 'No I²C devices found. Check STM32 power, SDA/SCL and common ground, then scan again. A factory-blank STM32 may need a power-cycle.';
+    if (!addresses.length) $('deviceStatus').textContent = 'No I²C devices found. Check power, SDA/SCL and ground. If a blank chip disappeared after reset, power-cycle only the STM32. Keep the bridge connected and scan again.';
     else if (!devices.some(device => device.kind !== 'unknown')) $('deviceStatus').textContent = 'Devices responded, but no supported target was identified.';
   } catch (error) {
     devices = []; showDevices(); $('deviceStatus').textContent = error.message; log(error.message);
@@ -574,6 +574,11 @@ function renderWizard() {
   const selecting = wizardStage === 'select';
   const selected = devices.find(device => String(device.address) === $('device').value);
   let step = 1, title = wizardMode === 'boot0' ? 'Reset to enable BOOT0' : 'Reset to disable BOOT0', text = 'Keep the bridge powered and connected; briefly connect the STM32 RST pin to GND, then release it and continue.', action = "I've reset it — continue";
+  if (wizardStage === 'reset' && wizardMode === 'boot0' && romReady && target === PROFILES.c051) {
+    title = 'Enable BOOT0 recovery';
+    text = 'First option write since power-up? Click Enable without resetting the C051. If you already wrote options or aren’t sure, power-cycle only the C051 first. Leave the bridge connected.';
+    action = 'Enable';
+  }
   if (wizardStage === 'reset' && wizardMode === 'flash') text += '\n\nDisabling BOOT0 recovery is not recommended.';
   if (selecting) {
     step = wizardReading ? 2 : 1; title = 'Find your STM32';

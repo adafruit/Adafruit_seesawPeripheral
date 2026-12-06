@@ -373,6 +373,7 @@ class ROM {
   vm.runInContext('target = null; firmwareResult = false;', context);
   await vm.runInContext('scanDevices()', context);
   assert.match(elements.get('deviceStatus').textContent, /No I²C devices/);
+  assert.match(elements.get('deviceStatus').textContent, /power-cycle only the STM32/);
   assert.equal(elements.get('readOptions').disabled, true);
   assert.equal(emptyBus.commands.length, 1);
   assert.equal(elements.get('connect').classList.connected, true, 'Connection state does not require a detected STM32');
@@ -702,5 +703,25 @@ class ROM {
   assert.ok(write31.options.every(v => v === 0xAA));
   assert.ok(write31.memory.slice(30720).every(v => v === 0x5A));
   assert.match(elements.get('status').textContent, /^Write verified/);
+
+  const blank51 = new WizardBridge([0x76], PROFILES.c051);
+  blank51.optionReplies = [optionDump, disabledSummary];
+  installDiscovery(blank51);
+  await vm.runInContext('scanDevices()', context);
+  elements.get('enableBoot0').onclick();
+  assert.match(elements.get('wizardText').textContent, /without resetting the C051/);
+  assert.equal(elements.get('wizardNext').textContent, 'Enable');
+  assert.deepEqual(blank51.optionCommands, [[0x76]], 'Detection and opening the guide only read options');
+  blank51.optionReplies = [optionDump, disabledSummary, ack];
+  await elements.get('wizardNext').onclick();
+  assert.deepEqual(blank51.optionCommands, [[0x76], [0x76, 0, 1, 1]]);
+  assert.equal(vm.runInContext('wizardStage', context), 'verifyReset');
+  assert.match(elements.get('wizardText').textContent, /3.3 V — never 5 V/);
+  assert.match(elements.get('wizardText').textContent, /RST to GND/);
+  blank51.optionReplies = [optionDump, summary, verified];
+  await elements.get('wizardNext').onclick();
+  assert.equal(vm.runInContext('wizardStage', context), 'done');
+  assert.deepEqual(blank51.optionCommands.at(-1), [0x76]);
+  await elements.get('wizardNext').onclick();
   process.stdout.write('PASS: file/firmware; boot-option framing and safety; discovery and ROM entry; guided reset/write/verify; physical BOOT0 check; dialog close/resume; read-only failure recovery.\n');
 })().catch(error => { console.error(error); process.exitCode = 1; });
