@@ -411,8 +411,10 @@ bool identifyROM(uint8_t address) {
   Serial.print(F("\n\r"));
   if (!romAck())
     return false;
-  if (response[0] != romGetLength - 2 ||
-      (response[1] != 0x11 && !(target->flashKiB > 32 && response[1] == 0x12)))
+  const bool versionOK = response[1] == 0x11 ||
+                         (target->flashKiB > 32 && response[1] == 0x12) ||
+                         (target->address == C051_ROM_ADDRESS && response[1] == 0x20);
+  if (response[0] != romGetLength - 2 || !versionOK)
     return false;
   bool hasRead = false;
   bool hasWrite = false;

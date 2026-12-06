@@ -218,7 +218,8 @@ class Bootloader {
     await this.command(GET); const info = await this.read(this.profile.getLength);
     log(`${this.profile.name} GET: count ${info[0]}, protocol 0x${hex(info[1])}; expected count ${this.profile.getLength - 2}.`);
     await this.ack();
-    const versionOK = info[1] === 0x11 || (this.profile.flashSize > 32768 && info[1] === 0x12);
+    const versionOK = info[1] === 0x11 || (this.profile.flashSize > 32768 && info[1] === 0x12) ||
+      (this.profile === PROFILES.c051 && info[1] === 0x20);
     check(info[0] === this.profile.getLength - 2 && versionOK && [READ, GO, WRITE, ERASE].every(v => info.slice(2).includes(v)), 'Unsupported ROM version/layout/commands; no write attempted.');
     const size = await this.readMemory(this.profile.sizeAddr, 2);
     check((size[0] + size[1] * 256) * 1024 === this.profile.flashSize, `${this.profile.name} target is not the required ${this.profile.flashSize / 1024} KiB part; no write attempted.`);

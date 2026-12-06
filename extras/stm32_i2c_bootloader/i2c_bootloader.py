@@ -132,6 +132,8 @@ class Bootloader:
                f"expected count {self.profile['get_length'] - 2}")
         self.ack()
         versions = (0x11,) if self.profile["flash_kib"] == 32 else (0x11, 0x12)
+        if self.profile == PROFILES["c051"]:
+            versions += (0x20,)
         check(data[0] == self.profile["get_length"] - 2 and data[1] in versions,
               "Unsupported ROM version or command-frame length; no write attempted")
         required = (READ_MEMORY, GO, WRITE_NO_STRETCH, ERASE_NO_STRETCH)
