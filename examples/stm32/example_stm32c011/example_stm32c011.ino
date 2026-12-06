@@ -2,7 +2,7 @@
 // This feature configuration also runs on the supported tinyAVR targets.
 // Pin descriptions below are for STM32; use your AVR board's Arduino pin map.
 #if defined(ARDUINO_GENERIC_C011F6UX)
-#define PRODUCT_CODE 6539
+#define PRODUCT_CODE 6586
 #define CONFIG_EEPROM 1
 #else
 #define PRODUCT_CODE 0

@@ -1,7 +1,7 @@
 // Adafruit STM32C031 seesaw reset/power-cycle test on a Metro 328 / Uno.
 // IMPORTANT: select "Arduino Uno" in the IDE for the Metro 328. Its Wire
 // library has I2C timeouts; the older Adafruit Metro package does not.
-// Upload only to the Metro. Keep the current PID 6540 C031 firmware.
+// Upload only to the Metro. Keep the current PID 6587 C031 firmware.
 // Uses Adafruit_seesaw for all device communication, with no automatic SWReset.
 // Connect through the breakout's level-shifted I2C bus, with shared GND.
 // Disconnect the servo and all GPIO test jumpers. Only PC15 (LED) is driven.
@@ -30,7 +30,7 @@ public:
 
 RecoverySeesaw ss;
 const uint8_t seesawAddress = 0x49;
-const uint16_t expectedProduct = 6540;
+const uint16_t expectedProduct = 6587;
 const uint8_t ledPin = 31; // C031 PC15 onboard LED, NOT a Metro pin
 bool online = false;
 bool ledState = false;
@@ -46,7 +46,7 @@ void setup() {
   // Bound each I2C wait to 25 ms and reset the Metro's I2C controller on timeout.
   // Adafruit_seesaw.begin() initializes Wire; no raw Wire transactions are used.
   Wire.setWireTimeout(25000, true);
-  Serial.print(F("Waiting for PID 6540 at 0x49; PC15 LED will blink.\n\r"));
+  Serial.print(F("Waiting for PID 6587 at 0x49; PC15 LED will blink.\n\r"));
   Serial.print(F("Reset/power-cycle the C031 without resetting the Metro.\n\r"));
   Serial.print(F("Also try Metro-only reset and cold-starting both.\n\r\n\r"));
 }
@@ -101,14 +101,14 @@ void loop() {
   if (!online) {
     online = true;
     connectionCount++;
-    Serial.print(F("ONLINE: PID 6540 at 0x49; LED blink commands resumed. Connection #"));
+    Serial.print(F("ONLINE: PID 6587 at 0x49; LED blink commands resumed. Connection #"));
     Serial.print(connectionCount);
     Serial.print(F("\n\r"));
     lastHeartbeat = millis();
   }
 
   if (millis() - lastHeartbeat >= 5000) {
-    Serial.print(F("Alive: PID 6540 responding. Check that the LED is blinking.\n\r"));
+    Serial.print(F("Alive: PID 6587 responding. Check that the LED is blinking.\n\r"));
     lastHeartbeat = millis();
   }
   delay(250);

@@ -1,4 +1,4 @@
-// Adafruit C031 PID 6540 NeoPixel test. Upload to the Metro/Uno.
+// Adafruit C031 PID 6587 NeoPixel test. Upload to the Metro/Uno.
 // Run the C031 default firmware. One pixel DIN -> PA4, with common GND.
 // Use suitable pixel power and level shifting if its DIN needs a 5 V signal.
 // Never connect 5 V to a C031 GPIO. Remove other PA4 test leads.

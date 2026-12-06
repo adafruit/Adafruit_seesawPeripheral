@@ -1,4 +1,4 @@
-// Adafruit C031 PID 6540 encoder test. Upload to the Metro/Uno.
+// Adafruit C031 PID 6587 encoder test. Upload to the Metro/Uno.
 // Run the C031 default firmware. Encoder common -> GND, A -> PA2, B -> PA3.
 // Remove other PA2/PA3 loads. Internal pull-ups are enabled by the peripheral.
 #include <Adafruit_seesaw.h>

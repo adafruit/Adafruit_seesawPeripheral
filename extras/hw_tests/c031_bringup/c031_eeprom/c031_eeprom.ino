@@ -1,4 +1,4 @@
-// Adafruit C031 PID 6540 EEPROM persistence test. Upload to Metro/Uno.
+// Adafruit C031 PID 6587 EEPROM persistence test. Upload to Metro/Uno.
 // Run the C031 default firmware. Only byte 0x02 is changed, then restored.
 // Keep the Metro powered until restoration; its RAM holds the original byte.
 // This test never changes the I2C address byte (0xFF).

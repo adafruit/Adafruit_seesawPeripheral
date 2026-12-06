@@ -1,6 +1,6 @@
 // Adafruit STM32G071GBU6 seesaw breakout with all supported bridge features.
 // Select STM32duino's generic STM32G071GBUx target (not the UxN pinout).
-#define PRODUCT_CODE 0
+#define PRODUCT_CODE 6589
 #define CONFIG_I2C_PERIPH_ADDR 0x49
 #define CONFIG_ADC 1
 #define CONFIG_DAC 1 // True 12-bit analog outputs on PA4 and PA5.
