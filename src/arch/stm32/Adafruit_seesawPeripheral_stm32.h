@@ -323,12 +323,6 @@ const uint32_t pwmPins[SEESAW_STM32_PIN_COUNT] = {PA0_ALT1,
                                                   PNUM_NOT_DEFINED,
                                                   PC14,
                                                   PC15};
-#elif defined(ARDUINO_GENERIC_C051G8UX)
-// Keep the C031 timer assignments. C051's extra TIM2 changes alternate indices.
-const uint16_t pwmPins[SEESAW_STM32_PIN_COUNT] = {
-    PA0_ALT2, PA1_ALT2, PA2,  PA3_ALT1, PA4_ALT1, PA5,  PA6,      PA7_ALT1,
-    PA8_ALT3, PA11,     PA12, PA13,     PA14,     PA15, PB0_ALT1, PB1_ALT2,
-    PB3,      PB4,      PB5,  PB6,      PB7,      PB8,  PC6_ALT1, PC14};
 #elif defined(ARDUINO_GENERIC_G071GBUX)
 // G071: PA2/PA3 use TIM15, PB1 uses ALT1, and PC14 has no PWM output.
 const uint16_t pwmPins[SEESAW_STM32_PIN_COUNT] = {
@@ -336,11 +330,20 @@ const uint16_t pwmPins[SEESAW_STM32_PIN_COUNT] = {
     PA8, PA11, PA12,     PA13,     PA14, PA15, PB0_ALT1, PB1_ALT1,
     PB3, PB4,  PB5,      PB6,      PB7,  PB8,  PC6,      PC14};
 #else
-// C031: select normal rather than complementary outputs. Several pins share
-// timer channels; see the README before enabling those outputs together.
-// Core pin indices, alternate-function flags and PNUM_NOT_DEFINED fit in 16 bits.
-const uint16_t pwmPins[SEESAW_STM32_PIN_COUNT] = {PA0_ALT1,
-                                                  PA1_ALT1,
+// C031/C051: select normal rather than complementary outputs. Several pins
+// share timer channels; see the README before enabling those outputs together.
+// Core pin indices, alternate-function flags and PNUM_NOT_DEFINED fit in 16
+// bits.
+#if defined(ARDUINO_GENERIC_C051G8UX)
+// C051 adds TIM2, shifting these core alternates for the same board timers.
+constexpr uint16_t pwmPA0 = PA0_ALT2, pwmPA1 = PA1_ALT2;
+constexpr uint16_t pwmPC6 = PC6_ALT1, pwmPC15 = PC15_ALT1;
+#else
+constexpr uint16_t pwmPA0 = PA0_ALT1, pwmPA1 = PA1_ALT1;
+constexpr uint16_t pwmPC6 = PC6, pwmPC15 = PC15;
+#endif
+const uint16_t pwmPins[SEESAW_STM32_PIN_COUNT] = {pwmPA0,
+                                                  pwmPA1,
                                                   PA2,
                                                   PA3_ALT1,
                                                   PA4_ALT1,
@@ -361,7 +364,7 @@ const uint16_t pwmPins[SEESAW_STM32_PIN_COUNT] = {PA0_ALT1,
                                                   PB3,
                                                   PB4,
                                                   PB5,
-                                                  PC6,
+                                                  pwmPC6,
                                                   PNUM_NOT_DEFINED,
                                                   PB8,
                                                   PNUM_NOT_DEFINED,
@@ -370,7 +373,7 @@ const uint16_t pwmPins[SEESAW_STM32_PIN_COUNT] = {PA0_ALT1,
                                                   PNUM_NOT_DEFINED,
                                                   PNUM_NOT_DEFINED,
                                                   PC14,
-                                                  PC15};
+                                                  pwmPC15};
 #endif
 
 #if CONFIG_FHT
@@ -619,8 +622,8 @@ uint8_t firstUARTStatus() {
 uint8_t firstUARTData() { return CONFIG_UART_SERCOM.peek(); }
 #endif
 
-#if defined(ARDUINO_GENERIC_C031G6UX)
-/** @brief Read the C031's high GPIO byte without scanning lower pins. */
+#if defined(ARDUINO_GENERIC_C031G6UX) || defined(ARDUINO_GENERIC_C051G8UX)
+/** @brief Read the high GPIO byte without scanning lower pins. */
 uint8_t firstGPIOByte() {
   uint8_t value = 0;
   if (AVAILABLE_GPIO & (1UL << 24)) {
@@ -666,9 +669,9 @@ void prepareFirstByte() {
 #endif
     // All supported OPTIONS bits are below bit 24.
   }
-#if defined(ARDUINO_GENERIC_C031G6UX)
+#if defined(ARDUINO_GENERIC_C031G6UX) || defined(ARDUINO_GENERIC_C051G8UX)
   else if (selectedBase == SEESAW_GPIO_BASE) {
-    // C031 D24/PB8, D30/PC14 and D31/PC15 occupy the first reply byte.
+    // D24/PB8, D30/PC14 and D31/PC15 occupy the first reply byte.
     if (selectedRegister == SEESAW_GPIO_BULK) {
       seesawWire.setFirstByte(firstGPIOByte);
     }
