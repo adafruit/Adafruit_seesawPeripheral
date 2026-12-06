@@ -12,6 +12,16 @@
 #ifndef CONFIG_ADC
 #define CONFIG_ADC 0
 #endif
+#ifndef CONFIG_DAC
+#define CONFIG_DAC 0 ///< Enable the G071's two analog outputs.
+#endif
+#if CONFIG_DAC && !defined(ARDUINO_GENERIC_G071GBUX)
+#error "The DAC backend requires STM32G071GBUx"
+#endif
+#if CONFIG_DAC
+#define SEESAW_DAC_STATUS 0x00 ///< Last DAC write: 0 = OK, 1 = invalid.
+#define SEESAW_DAC_WRITE 0x01  ///< Write pin and big-endian 12-bit value.
+#endif
 #ifndef CONFIG_PWM_16BIT
 #define CONFIG_PWM_16BIT 0
 #endif

@@ -229,7 +229,7 @@ RAM accommodates EEPROM, NeoPixel storage, and timer allocations.
 The same BOOTLOAD key enters the C031 ROM, whose PB6/PB7 I2C address is
 **0x63**, not the C011's 0x64; see
 [ST AN2606](https://www.st.com/resource/en/application_note/cd00167594-stm32-microcontroller-system-memory-boot-mode-stmicroelectronics.pdf).
-Select C031 in the [shared I2C updater](extras/stm32_i2c_bootloader).
+The [shared I2C updater](extras/stm32_i2c_bootloader) detects the target.
 Application-to-ROM entry, write/readback, and restart have passed on C031 hardware;
 physical BOOT0 recovery and option-byte writes remain separate checks.
 
@@ -311,16 +311,21 @@ flash and 36 KiB SRAM. STM32duino supplies its 64 MHz clock initialization;
 the backend selects matching I2C timing and SPI clock limits. The provisional
 hardware ID is **0x93**, which host libraries must recognize.
 
-G071 keeps its original dense numbering: D0–8 = PA0–8, D9/10 = PA11/12,
-D13 = PA15, D14/15 = PB0/1, D16–18 = PB3–5, and D21–23 = PB8/PC6/PC14.
-D24 (PC15 LED) remains reserved. G071 ADC is
-limited to indices **0–7 and 14/15**. PWM is available on the exposed GPIOs
-except **10/PA12 and 23/PC14**; shared channel groups are **0/5/13**,
-**6/17**, and **7/18**. Use one pin from each group at a time. PA4/PA5 use
-STM32duino's timer helpers explicitly because ordinary `analogWrite()` would
-select their DAC instead. This firmware does not expose a DAC command.
+G071 uses the C051 header numbering, including the D31 onboard LED. AD0
+(PB8/D24) and AD1 (PC6/D22) select 0x49–0x4C: ground a strap and reset
+to add 1 or 2 respectively. INT is PC14/D30. ADC inputs are **D0–7 and
+D16/17**. PA12 and PC14/15 have no PWM. Shared timer groups are **D0/5/15**,
+**D6/20**, and **D7/21**; use one PWM output from each group at a time.
 
-`examples/example_stm32g071` enables GPIO, ADC, PWM, NeoPixel, encoder, UART,
+**DAC:** D4/PA4 and D5/PA5 are independent, buffered analog outputs. To set
+one, write `0A 01 pin high low` over I²C with a 12-bit value (0–4095,
+MSB first). For example, `0A 01 04 08 00` sets D4 to half the 3.3 V supply.
+Read one byte from `0A 00`: 0 = OK; 1 = invalid pin, value, or length. The
+DAC capability is bit 10 in STATUS OPTIONS. Selecting GPIO, PWM, ADC, or
+NeoPixel output on that pin releases its DAC; configuring SPI takes D4–D7.
+Reset releases both outputs. Near the rails, the buffered output is not exact.
+
+`examples/example_stm32g071` enables GPIO, ADC, DAC, PWM, NeoPixel, encoder, UART,
 SPI, and EEPROM. Its UART is USART4 on PA0/PA1, encoder is PA2/PA3, and
 interrupt output is PC14. The example selects PA4–PA7 through the four
 `CONFIG_SPI_*_PIN` defines; SPI clock requests range from 250 kHz through

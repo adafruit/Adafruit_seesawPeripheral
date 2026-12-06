@@ -50,6 +50,7 @@ void Adafruit_seesawPeripheral_processRequest(uint8_t base_cmd,
       uint32_t options =
           (1UL << SEESAW_STATUS_BASE) | (1UL << SEESAW_GPIO_BASE) |
           ((uint32_t)CONFIG_ADC << SEESAW_ADC_BASE) |
+          ((uint32_t)CONFIG_DAC << SEESAW_DAC_BASE) |
           ((uint32_t)(CONFIG_PWM || CONFIG_PWM_16BIT) << SEESAW_TIMER_BASE) |
           ((uint32_t)CONFIG_EEPROM << SEESAW_EEPROM_BASE) |
           ((uint32_t)CONFIG_NEOPIXEL << SEESAW_NEOPIXEL_BASE) |
@@ -96,6 +97,11 @@ void Adafruit_seesawPeripheral_processRequest(uint8_t base_cmd,
   }
 #endif
 
+#if CONFIG_DAC
+  else if (base_cmd == SEESAW_DAC_BASE && module_cmd == SEESAW_DAC_STATUS) {
+    Adafruit_seesawPeripheral_write8(SeesawSTM32::dacStatus);
+  }
+#endif
 #if CONFIG_PWM || CONFIG_PWM_16BIT
   else if (base_cmd == SEESAW_TIMER_BASE) {
     if (module_cmd == SEESAW_TIMER_STATUS) {

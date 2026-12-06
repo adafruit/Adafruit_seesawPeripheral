@@ -144,7 +144,23 @@ void Adafruit_seesawPeripheral_processCommand(const volatile uint8_t *packet,
   }
 #endif
 
-
+#if CONFIG_DAC
+  else if (base_cmd == SEESAW_DAC_BASE && module_cmd == SEESAW_DAC_WRITE) {
+    using namespace SeesawSTM32;
+    dacStatus = 1;
+    if (howMany != 5) {
+      return;
+    }
+    uint8_t pin = packet[2];
+    uint16_t value = Adafruit_seesawPeripheral_read16(&packet[3]);
+    if ((pin != dacPin1 && pin != dacPin2) ||
+        !(AVAILABLE_GPIO & (1UL << pin)) || value > 4095) {
+      return;
+    }
+    writeDAC(pin, value);
+    dacStatus = 0;
+  }
+#endif
 #if (CONFIG_PWM | CONFIG_PWM_16BIT)
   else if (base_cmd == SEESAW_TIMER_BASE) {
     // Status reads and unknown registers do not contain a PWM payload.

@@ -85,7 +85,7 @@ assert.throws(() => parseHex([header, record(0, 0, [...image.slice(0, 8)]), reco
 
 // Simulate the exact W/U transport boundary, including all AN4221 packets.
 class ROM {
-  constructor(profile = PROFILES.c011) { this.profile = profile; this.memory = new Uint8Array(32768).fill(255); this.memory.fill(0x5A, 30720); this.options = new Uint8Array(128).fill(0xAA); this.reads = []; this.goRequested = false; this.queue = []; this.state = 'command'; this.writes = 0; this.erases = []; this.failWrite = false; }
+  constructor(profile = PROFILES.c011) { this.profile = profile; this.memory = new Uint8Array(profile.flashSize).fill(255); this.memory.fill(0x5A, profile.flashSize - 2048); this.options = new Uint8Array(128).fill(0xAA); this.reads = []; this.goRequested = false; this.queue = []; this.state = 'command'; this.writes = 0; this.erases = []; this.failWrite = false; }
   async close() { this.closed = true; }
   async command(operation, values) {
     assert.equal(values[0], this.profile.rom);
@@ -98,7 +98,7 @@ class ROM {
     if (this.state === 'command') {
       assert.equal(bytes[1], bytes[0] ^ 255); this.code = bytes[0]; ack();
       if (this.code === 2) { this.queue.push([1, this.profile.id >> 8, this.profile.id & 255]); ack(); }
-      else if (this.code === 0) { this.queue.push([...observedGetFrame]); ack(); }
+      else if (this.code === 0) { const frame = [...observedGetFrame]; if (this.profile === PROFILES.g071) frame[1] = 0x12; this.queue.push(frame); ack(); }
       else this.state = this.code === 0x45 ? 'page-count' : 'address';
     } else if (this.state === 'address') {
       assert.equal(bytes.reduce((a, b) => a ^ b, 0), 0);
@@ -109,13 +109,13 @@ class ROM {
       assert.equal(bytes.reduce((a, b) => a ^ b, 0), 0); this.pages = bytes[0] * 256 + bytes[1] + 1; this.state = 'pages'; ack();
     } else if (this.state === 'pages') {
       assert.equal(bytes.length, this.pages * 2 + 1); assert.equal(bytes.reduce((a, b) => a ^ b, 0), 0);
-      for (let i = 0; i < this.pages; i++) { const page = bytes[i * 2] * 256 + bytes[i * 2 + 1]; assert.ok(page < 15); this.erases.push(page); this.memory.fill(255, page * 2048, (page + 1) * 2048); }
+      for (let i = 0; i < this.pages; i++) { const page = bytes[i * 2] * 256 + bytes[i * 2 + 1]; assert.ok(page < this.memory.length / 2048 - 1); this.erases.push(page); this.memory.fill(255, page * 2048, (page + 1) * 2048); }
       this.state = 'command'; ack();
     } else if (this.code === 0x11) {
       assert.equal(bytes[1], bytes[0] ^ 255); ack();
       this.reads.push({address: this.address, count: bytes[0] + 1, beforeErase: this.erases.length === 0});
-      if (this.address === 0x1FFF75A0) {
-        this.queue.push([this.flashKiB || 32, 0]); this.state = 'command'; return 'OK';
+      if (this.address === (this.profile.hwid === 0x93 ? 0x1FFF75E0 : 0x1FFF75A0)) {
+        this.queue.push([this.flashKiB || this.memory.length / 1024, 0]); this.state = 'command'; return 'OK';
       }
       const optionRead = this.address >= 0x1FFF7800;
       const memory = optionRead ? this.options : this.memory;
@@ -125,7 +125,7 @@ class ROM {
       assert.equal(this.code, 0x32); assert.equal(bytes.reduce((a, b) => a ^ b, 0), 0);
       const block = bytes.slice(1, -1); assert.equal(block.length, bytes[0] + 1); assert.equal(block.length % 8, 0); assert.equal(this.address % 8, 0);
       if (this.failWrite) throw new Error('injected write failure');
-      assert.ok(this.address >= base && this.address + block.length <= base + 30720);
+      assert.ok(this.address >= base && this.address + block.length <= base + this.memory.length - 2048);
       this.memory.set(block, this.address - base); this.writes++; this.state = 'command'; ack();
     }
     return 'OK';
@@ -608,6 +608,16 @@ class ROM {
   const smallFlash = new ROM(PROFILES.c031); smallFlash.flashKiB = 16;
   await assert.rejects(() => new Bootloader(smallFlash, PROFILES.c031).identify(), /32 KiB/);
   assert.equal(smallFlash.writes, 0); assert.equal(smallFlash.erases.length, 0);
+  for (const profile of [PROFILES.c051, PROFILES.g071]) {
+    const dut = new ROM(profile), loader = new Bootloader(dut, profile);
+    await loader.identify();
+    await loader.erase(profile.flashSize - 2048);
+    assert.equal(dut.erases.at(-1), profile.flashSize / 2048 - 2);
+    assert.ok(dut.memory.slice(-2048).every(v => v === 0x5A));
+    await assert.rejects(() => loader.erase(profile.flashSize - 2047), /EEPROM/);
+    dut.flashKiB = 32;
+    await assert.rejects(() => loader.identify(), /KiB/);
+  }
   const running31 = new DiscoveryBridge([0x49], PROFILES.c031);
   running31.ids.set(0x49, 'DATA 91'); installDiscovery(running31);
   vm.runInContext('target = null;', context);

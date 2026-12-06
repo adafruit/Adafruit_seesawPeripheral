@@ -1,14 +1,14 @@
-// Adafruit STM32C011/C031 bootloader USB-to-I2C bridge.
+// Adafruit STM32 seesaw bootloader USB-to-I2C bridge. Connect only the target.
 // Run this on the USB host bridge, NOT on the STM32 being programmed.
 // Supports classic AVR, Arduino-Pico RP2040/RP2350, ESP32, and ESP8266 hosts.
 // Use the breakout's level-shifted QT bus with a 5 V host.
 // Wiring: extras/stm32_i2c_bootloader/README.md in this library.
 // Web uploader: https://adafruit.github.io/Adafruit_seesawPeripheral/bootloader/
-// A factory-blank C011/C031 enters ROM at power-on; no BOOT0 wire is needed.
+// A running seesaw can request ROM entry; hardware recovery uses B0 + reset.
 // ASCII commands use hexadecimal bytes:
 // S scans I2C addresses; ROM addresses use a complete read-only GET_ID command.
 // W address data... ; U address count ; R address module register count.
-// O address queries C011/C031 options (64/63 = ROM, else seesaw address).
+// O address queries options (64/63/76/51 = ROM, else seesaw address).
 // O address nBOOT_SEL nBOOT1 nBOOT0 sets only those three bits (each 00 or 01).
 // Reset/power-cycle the STM32 before EACH option write: one write per ROM session.
 #include <Wire.h>
@@ -48,14 +48,31 @@
 
 #define C011_ROM_ADDRESS 0x64
 #define C031_ROM_ADDRESS 0x63
+#define C051_ROM_ADDRESS 0x76
+#define G071_ROM_ADDRESS 0x51
 #define C011_SEESAW_ID 0x90
 #define C031_SEESAW_ID 0x91
+#define C051_SEESAW_ID 0x92
+#define G071_SEESAW_ID 0x93
 #define C011_ROM_PRODUCT_LOW 0x43
 #define C031_ROM_PRODUCT_LOW 0x53
+#define C051_ROM_PRODUCT_LOW 0x4C
+#define G071_ROM_PRODUCT_LOW 0x60
+
+// ST CMSIS device headers: the factory size halfword is in KiB.
+struct ROMTarget {
+  uint8_t address, hwid, productLow, flashKiB;
+  uint32_t sizeAddress;
+};
+const ROMTarget romTargets[] = {
+  {C011_ROM_ADDRESS, C011_SEESAW_ID, C011_ROM_PRODUCT_LOW, 32, 0x1FFF75A0},
+  {C031_ROM_ADDRESS, C031_SEESAW_ID, C031_ROM_PRODUCT_LOW, 32, 0x1FFF75A0},
+  {C051_ROM_ADDRESS, C051_SEESAW_ID, C051_ROM_PRODUCT_LOW, 64, 0x1FFF75A0},
+  {G071_ROM_ADDRESS, G071_SEESAW_ID, G071_ROM_PRODUCT_LOW, 128, 0x1FFF75E0}
+};
 
 uint8_t romAddressI2C = C011_ROM_ADDRESS;
 uint8_t pendingROMAddress = 0;
-uint8_t romProductLow = C011_ROM_PRODUCT_LOW;
 uint8_t romGetLength = 20;
 const uint8_t ROM_ACK = 0x79;
 const uint8_t ROM_BUSY = 0x76;
@@ -63,6 +80,8 @@ const uint8_t ROM_GET = 0x00;
 const uint8_t ROM_GET_ID = 0x02;
 const uint8_t ROM_READ_MEMORY = 0x11;
 const uint8_t ROM_WRITE_NO_STRETCH = 0x32;
+// AN2606: G071 ROM can stretch SCL during interface selection.
+const uint32_t ROM_STRETCH_US = 250000;
 const uint32_t OPTION_ADDRESS = 0x1FFF7800;
 const uint8_t OPTION_SIZE = 128;
 
@@ -88,6 +107,12 @@ const uint8_t optionWordOffsets[] = {0, 8, 16, 24, 32, 40, 48, 112};
 const uint32_t optionWordMasks[] = {0xFFFFFFFF, 0x0000003F, 0x8000003F,
                                     0x000F000F, 0x000F000F, 0x0000003F,
                                     0x0000003F, 0x0001001F};
+const uint32_t c051OptionMasks[] = {0xFFFFFFFF, 0x0000007F, 0x8000007F,
+                                    0x001F001F, 0x001F001F, 0x0000007F,
+                                    0x0000007F, 0x0001003F};
+const uint32_t g071OptionMasks[] = {0xFFFFFFFF, 0x000000FF, 0x800000FF,
+                                    0x003F003F, 0x003F003F, 0x000000FF,
+                                    0x000000FF, 0x0001007F};
 
 char command[110];
 uint8_t commandLength = 0;
@@ -106,21 +131,21 @@ void setup() {
   busReady = Wire.setSDA(BRIDGE_SDA_PIN) && Wire.setSCL(BRIDGE_SCL_PIN);
 #endif
   Wire.begin();
-  Wire.setTimeout(25, true); // Arduino-Pico uses milliseconds.
+  Wire.setTimeout(ROM_STRETCH_US / 1000, true); // Arduino-Pico uses milliseconds.
 #elif defined(ESP32)
 #ifdef BRIDGE_SDA_PIN
   busReady = Wire.begin(BRIDGE_SDA_PIN, BRIDGE_SCL_PIN);
 #else
   busReady = Wire.begin();
 #endif
-  Wire.setTimeOut(25); // ESP32 uses milliseconds and a capital O.
+  Wire.setTimeOut(ROM_STRETCH_US / 1000); // ESP32 uses milliseconds and a capital O.
 #elif defined(ESP8266)
 #ifdef BRIDGE_SDA_PIN
   Wire.begin(BRIDGE_SDA_PIN, BRIDGE_SCL_PIN);
 #else
   Wire.begin();
 #endif
-  Wire.setClockStretchLimit(25000); // ESP8266 uses microseconds.
+  Wire.setClockStretchLimit(ROM_STRETCH_US); // ESP8266 uses microseconds.
 #else
 #ifdef BRIDGE_SDA_PIN
 #error "Select SDA/SCL using the core Wire API; pin overrides support RP/ESP."
@@ -128,12 +153,12 @@ void setup() {
   Wire.begin();
 #if defined(__AVR_ATmega328P__) && !defined(ARDUINO_AVR_METRO)
   // The legacy Adafruit Metro Wire library does not provide this timeout API.
-  Wire.setWireTimeout(25000, true);
+  Wire.setWireTimeout(ROM_STRETCH_US, true);
 #endif
 #endif
   Wire.setClock(100000);
   delay(250);
-  Serial.print(F("Adafruit STM32C011/C031 I2C bootloader bridge READY\n\r"));
+  Serial.print(F("Adafruit STM32 I2C bootloader bridge READY\n\r"));
 }
 
 void loop() {
@@ -241,7 +266,10 @@ void scanBus() {
   uint8_t found[112];
   uint8_t count = 0;
   for (uint8_t address = 0x08; address <= 0x77; address++) {
-    bool romProbe = address == C011_ROM_ADDRESS || address == C031_ROM_ADDRESS;
+    bool romProbe = false;
+    for (const ROMTarget &target : romTargets) {
+      if (address == target.address) romProbe = true;
+    }
     Wire.beginTransmission(address);
     if (romProbe) {
       // Empty write probes caused C031 ROM timeouts on the Metro Mini.
@@ -334,11 +362,11 @@ bool romAddress(uint32_t address) {
 }
 
 bool identifyROM(uint8_t address) {
-  // O accepts either family's ROM address, or a running seesaw address.
-  uint8_t family = 0;
-  if (address == C011_ROM_ADDRESS) family = C011_SEESAW_ID;
-  else if (address == C031_ROM_ADDRESS) family = C031_SEESAW_ID;
-  else {
+  const ROMTarget *target = nullptr;
+  for (const ROMTarget &candidate : romTargets) {
+    if (address == candidate.address) target = &candidate;
+  }
+  if (!target) {
     // Validate the running seesaw before requesting its ROM-entry reset.
     Wire.beginTransmission(address);
     Wire.write((uint8_t)0x00);
@@ -348,12 +376,14 @@ bool identifyROM(uint8_t address) {
     delay(2);
     if (Wire.requestFrom(address, (uint8_t)1) != 1)
       return false;
-    family = Wire.read();
-    if (family != C011_SEESAW_ID && family != C031_SEESAW_ID)
+    uint8_t hwid = Wire.read();
+    for (const ROMTarget &candidate : romTargets) {
+      if (hwid == candidate.hwid) target = &candidate;
+    }
+    if (!target)
       return false;
     // Do not enter a different family while a saved write needs verification.
-    uint8_t destination = family == C031_SEESAW_ID ? C031_ROM_ADDRESS : C011_ROM_ADDRESS;
-    if (optionsPendingVerification && pendingROMAddress != destination)
+    if (optionsPendingVerification && pendingROMAddress != target->address)
       return false;
     const uint8_t enterROM[] = {0x00, 0x7E, 0xB0, 0x07, 0x10, 0xAD};
     Wire.beginTransmission(address);
@@ -362,16 +392,15 @@ bool identifyROM(uint8_t address) {
       return false;
     delay(500);
   }
-  romAddressI2C = family == C031_SEESAW_ID ? C031_ROM_ADDRESS : C011_ROM_ADDRESS;
-  romProductLow = family == C031_SEESAW_ID ? C031_ROM_PRODUCT_LOW : C011_ROM_PRODUCT_LOW;
-  // Both observed C011/C031 ROMs return 18 commands (20-byte frame).
+  romAddressI2C = target->address;
+  // Reject other command layouts before accepting an option write.
   romGetLength = 20;
   if (optionsPendingVerification && pendingROMAddress != romAddressI2C)
     return false;
   uint8_t response[20];
   if (!romCommand(ROM_GET_ID) || !romRead(response, 3) || !romAck())
     return false;
-  if (response[0] != 1 || response[1] != 0x04 || response[2] != romProductLow)
+  if (response[0] != 1 || response[1] != 0x04 || response[2] != target->productLow)
     return false;
   if (!romCommand(ROM_GET) || !romRead(response, romGetLength))
     return false;
@@ -382,7 +411,8 @@ bool identifyROM(uint8_t address) {
   Serial.print(F("\n\r"));
   if (!romAck())
     return false;
-  if (response[0] != romGetLength - 2 || response[1] != 0x11)
+  if (response[0] != romGetLength - 2 ||
+      (response[1] != 0x11 && !(target->flashKiB > 32 && response[1] == 0x12)))
     return false;
   bool hasRead = false;
   bool hasWrite = false;
@@ -392,7 +422,11 @@ bool identifyROM(uint8_t address) {
     if (response[i] == ROM_WRITE_NO_STRETCH)
       hasWrite = true;
   }
-  return hasRead && hasWrite;
+  if (!hasRead || !hasWrite || !romCommand(ROM_READ_MEMORY) || !romAddress(target->sizeAddress))
+    return false;
+  const uint8_t readTwo[] = {1, 0xFE};
+  return romWrite(readTwo, sizeof(readTwo)) && romAck() && romRead(response, 2) &&
+         response[0] == target->flashKiB && response[1] == 0;
 }
 
 bool readOptions(uint8_t *options) {
@@ -413,7 +447,7 @@ bool waitTWI(uint8_t expectedStatus) {
   // disabled for this transaction; the normal timer/serial interrupts remain on.
   uint32_t started = micros();
   while (!(TWCR & _BV(TWINT))) {
-    if (micros() - started > 25000) {
+    if (micros() - started > ROM_STRETCH_US) {
       lastBusStatus = TW_STATUS;
       return false;
     }
@@ -454,7 +488,7 @@ bool writeOptionPacket(const uint8_t *options) {
   TWCR = _BV(TWINT) | _BV(TWEN) | _BV(TWSTO);
   uint32_t started = micros();
   while (TWCR & _BV(TWSTO)) {
-    if (micros() - started > 25000) {
+    if (micros() - started > ROM_STRETCH_US) {
       success = false;
       break;
     }
@@ -577,7 +611,7 @@ void optionCommand(const uint8_t *arguments, uint8_t count) {
     Serial.print(F("ACK option write; readback still required\n\r"));
   }
   Serial.print(F("Keep bridge powered. Reset/power-cycle STM32 before another option write\n\r"));
-  Serial.print(F("Re-enter ROM, then query O 64 (C011) / O 63 (C031), or O 49 from seesaw to verify\n\r"));
+  Serial.print(F("Re-enter ROM and query its address, or use O 49 from seesaw to verify\n\r"));
 }
 
 bool validOptionComplements(const uint8_t *options) {
@@ -593,6 +627,9 @@ bool validOptionComplements(const uint8_t *options) {
 }
 
 bool optionsMatch(const uint8_t *actual, const uint8_t *expected) {
+  const uint32_t *masks = optionWordMasks;
+  if (romAddressI2C == C051_ROM_ADDRESS) masks = c051OptionMasks;
+  if (romAddressI2C == G071_ROM_ADDRESS) masks = g071OptionMasks;
   for (uint8_t word = 0; word < sizeof(optionWordOffsets); word++) {
     uint32_t actualWord = 0, expectedWord = 0;
     // The ROM sends little-endian words regardless of the bridge CPU's layout.
@@ -603,8 +640,7 @@ bool optionsMatch(const uint8_t *actual, const uint8_t *expected) {
     }
     // Hardware-defined masks are needed here: ROM rewrites reserved bits even
     // when given their original values. Never mask any defined protection bit.
-    if ((actualWord & optionWordMasks[word]) !=
-        (expectedWord & optionWordMasks[word]))
+    if ((actualWord & masks[word]) != (expectedWord & masks[word]))
       return false;
   }
   // The unimplemented doublewords are not register fields and must stay intact.

@@ -1,4 +1,4 @@
-"""Update an STM32C011/C031 seesaw through the bundled USB-to-I2C bridge.
+"""Update an STM32 seesaw through the bundled USB-to-I2C bridge.
 
 Without --image, identify the factory ROM and read the application vectors.
 With --image, back up flash, update application pages, and verify every byte.
@@ -13,13 +13,13 @@ from pathlib import Path
 import serial
 
 PROFILES = {
-    "c011": {"rom": 0x64, "id": 0x0443, "hwid": 0x90, "ram_end": 0x20001800, "get_length": 20},
-    "c031": {"rom": 0x63, "id": 0x0453, "hwid": 0x91, "ram_end": 0x20003000, "get_length": 20},
+    "c011": {"rom": 0x64, "id": 0x0443, "hwid": 0x90, "ram_end": 0x20001800, "get_length": 20, "flash_kib": 32, "size_addr": 0x1FFF75A0},
+    "c031": {"rom": 0x63, "id": 0x0453, "hwid": 0x91, "ram_end": 0x20003000, "get_length": 20, "flash_kib": 32, "size_addr": 0x1FFF75A0},
+    "c051": {"rom": 0x76, "id": 0x044C, "hwid": 0x92, "ram_end": 0x20003000, "get_length": 20, "flash_kib": 64, "size_addr": 0x1FFF75A0},
+    "g071": {"rom": 0x51, "id": 0x0460, "hwid": 0x93, "ram_end": 0x20009000, "get_length": 20, "flash_kib": 128, "size_addr": 0x1FFF75E0},
 }
 FLASH_BASE = 0x08000000
-FLASH_SIZE = 32768
 PAGE_SIZE = 2048
-APP_SIZE = FLASH_SIZE - PAGE_SIZE
 OPTION_BYTES = 0x1FFF7800
 OPTION_SIZE = 128
 BOOTLOAD_KEY = bytes.fromhex("B0 07 10 AD")
@@ -88,6 +88,8 @@ class Bootloader:
     def __init__(self, bridge, target="c011"):
         self.bridge = bridge
         self.profile = PROFILES[target]
+        self.flash_size = self.profile["flash_kib"] * 1024
+        self.app_size = self.flash_size - PAGE_SIZE
 
     def write(self, data):
         check(2 <= len(data) <= 32, "Packet exceeds the AVR Wire buffer")
@@ -129,16 +131,15 @@ class Bootloader:
         report(f"GET count {data[0]}, protocol 0x{data[1]:02X}; "
                f"expected count {self.profile['get_length'] - 2}")
         self.ack()
-        check(data[0] == self.profile["get_length"] - 2 and data[1] == 0x11,
+        versions = (0x11,) if self.profile["flash_kib"] == 32 else (0x11, 0x12)
+        check(data[0] == self.profile["get_length"] - 2 and data[1] in versions,
               "Unsupported ROM version or command-frame length; no write attempted")
         required = (READ_MEMORY, GO, WRITE_NO_STRETCH, ERASE_NO_STRETCH)
         check(all(code in data[2:] for code in required),
               "ROM is missing required read/go/no-stretch write/erase commands")
-        if self.profile == PROFILES["c031"]:
-            # ST stm32c031xx.h: factory flash capacity halfword, in KiB.
-            size = self.read_memory(0x1FFF75A0, 2)
-            check(int.from_bytes(size, "little") == 32,
-                  "C031 target is not the required 32 KiB part; no write attempted")
+        size = self.read_memory(self.profile["size_addr"], 2)
+        check(int.from_bytes(size, "little") == self.profile["flash_kib"],
+              "Factory flash size differs from selected part; no write attempted")
         report(f"ROM ID 0x{self.profile['id']:04X}, protocol 0x{data[1]:02X}")
 
     def address(self, address):
@@ -158,16 +159,19 @@ class Bootloader:
 
     def erase(self, length):
         pages = (length + PAGE_SIZE - 1) // PAGE_SIZE
-        check(1 <= pages <= 15, "Refusing to erase the EEPROM page")
-        self.command(ERASE_NO_STRETCH)
-        self.write(checksum((pages - 1).to_bytes(2, "big")))
-        self.ack()
-        self.write(checksum(b"".join(page.to_bytes(2, "big") for page in range(pages))))
-        self.ack()
+        check(1 <= pages <= self.app_size // PAGE_SIZE, "Refusing to erase the EEPROM page")
+        for page in range(pages):
+            self.command(ERASE_NO_STRETCH)
+            self.write(checksum(bytes(2)))  # One page; fits even a 32-byte Wire buffer.
+            self.ack()
+            self.write(checksum(page.to_bytes(2, "big")))
+            self.ack()
+            if self.profile == PROFILES["g071"]:
+                time.sleep(0.040)  # ST AN2606: G071 ROM V11.3 erase workaround.
         report(f"Erased application pages 0 through {pages - 1}; EEPROM excluded")
 
     def program(self, image):
-        check(8 <= len(image) <= APP_SIZE, "Image overlaps reserved EEPROM")
+        check(8 <= len(image) <= self.app_size, "Image overlaps reserved EEPROM")
         # C011 programs aligned 64-bit doublewords. A 24-byte data block plus
         # length/checksum fits the Nano's 32-byte Wire buffer.
         padded = image + bytes([0xFF]) * (-len(image) % 8)
@@ -193,7 +197,8 @@ class Bootloader:
 
 
 def validate_image(image, target="c011"):
-    check(8 <= len(image) <= APP_SIZE, "Image must fit below the EEPROM page")
+    check(8 <= len(image) <= PROFILES[target]["flash_kib"] * 1024 - PAGE_SIZE,
+          "Image must fit below the EEPROM page")
     stack = int.from_bytes(image[:4], "little")
     entry = int.from_bytes(image[4:8], "little")
     check(0x20000000 < stack <= PROFILES[target]["ram_end"] and stack % 8 == 0,
@@ -233,16 +238,16 @@ def main():
         if image is not None:
             options = rom.read_memory(OPTION_BYTES, OPTION_SIZE)
             report("Reading the full flash backup over I2C")
-            original = rom.read_memory(FLASH_BASE, FLASH_SIZE)
+            original = rom.read_memory(FLASH_BASE, rom.flash_size)
             with args.backup.open("xb") as backup:
                 backup.write(original)
             check(args.backup.read_bytes() == original, "Backup did not verify")
-            report("Backed up all 32768 flash bytes")
+            report(f"Backed up all {rom.flash_size} flash bytes")
             rom.erase(len(image))
             padded = rom.program(image)
             check(rom.read_memory(FLASH_BASE, len(padded)) == padded,
                   "Application readback mismatch; refusing Go")
-            check(rom.read_memory(FLASH_BASE + APP_SIZE, PAGE_SIZE) == original[APP_SIZE:],
+            check(rom.read_memory(FLASH_BASE + rom.app_size, PAGE_SIZE) == original[rom.app_size:],
                   "Reserved EEPROM page changed; refusing Go")
             check(rom.read_memory(OPTION_BYTES, OPTION_SIZE) == options,
                   "Option bytes changed; refusing Go")
