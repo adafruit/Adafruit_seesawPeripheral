@@ -12,6 +12,9 @@ lives in `src/`, with hardware-specific code in `src/arch/avr/` and
 in `src/dsp/`. The AVR FHT implementation and its original documentation remain
 together in `src/arch/avr/`.
 
+The [proposed infrared command set](IR_PROTOCOL.md) describes the byte-stream
+interface under development. IR is not enabled in existing firmware.
+
 ## Example portability
 
 The STM32 board and peripheral sketches are grouped in [examples/stm32](examples/stm32/).
